@@ -1,3 +1,9 @@
+function refreshIconsSafe() {
+  if (typeof lucide !== 'undefined' && lucide.createIcons) {
+    lucide.createIcons();
+  }
+}
+
 function switchTab(tabName) {
   document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
   const target = document.getElementById('tab-' + tabName);
@@ -13,7 +19,7 @@ function switchTab(tabName) {
   if (tabName === 'duit' && typeof renderChartsKeuangan === 'function') {
     setTimeout(() => renderChartsKeuangan(), 50);
   }
-  lucide.createIcons();
+  refreshIconsSafe();
 }
 
 function switchSubKuliah(subName) {
@@ -27,7 +33,7 @@ function switchSubKuliah(subName) {
       ? 'sub-kuliah-btn flex-1 py-2 rounded-xl text-xs font-extrabold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm transition'
       : 'sub-kuliah-btn flex-1 py-2 rounded-xl text-xs font-bold text-slate-500 transition';
   });
-  lucide.createIcons();
+  refreshIconsSafe();
 }
 
 function closeModal(id) {
@@ -50,7 +56,7 @@ function toggleDarkMode() {
   const isDark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('ezar_dark_mode', isDark);
   if (typeof renderChartsKeuangan === 'function') renderChartsKeuangan();
-  lucide.createIcons();
+  refreshIconsSafe();
 }
 
 if (localStorage.getItem('ezar_dark_mode') === 'true') {
@@ -299,10 +305,15 @@ function renderAll() {
   renderRutinitas();
   renderWeeklyReview();
   updateSyncBadge();
-  lucide.createIcons();
+  refreshIconsSafe();
 }
 
 applyUserProfile();
 loadCatatanFokus();
 updateOnlineStatus();
 renderAll();
+
+window.addEventListener('DOMContentLoaded', refreshIconsSafe);
+window.addEventListener('load', refreshIconsSafe);
+setTimeout(refreshIconsSafe, 400);
+setTimeout(refreshIconsSafe, 1200);
