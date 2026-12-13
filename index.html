@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ezar Tracker v7.2</title>
+  <title>Ezar Tracker v8.0</title>
   <meta name="theme-color" content="#4f46e5" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon.png" />
@@ -31,7 +31,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-extrabold text-sm tracking-tight">Ezar Tracker</h1>
-            <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">v7.2</span>
+            <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">v8.0</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
             <span id="onlineDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -61,7 +61,7 @@
     <section id="tab-home" class="tab-section space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <p id="homeDateHeader" class="text-xs font-semibold text-slate-400">Minggu, 22 Nov 2026 • WIB</p>
+          <p id="homeDateHeader" class="text-xs font-semibold text-slate-400">Minggu, 13 Des 2026 • WIB</p>
           <h2 id="homeGreeting" class="text-xl font-extrabold tracking-tight mt-0.5">Halo, Ezar 👋</h2>
         </div>
         <span id="lastSyncTime" class="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Sync: -</span>
@@ -124,6 +124,28 @@
         </button>
       </div>
 
+      <!-- WEEKLY REVIEW CARD -->
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Weekly Review (7 Hari Terakhir)</span>
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-slate-400"></i>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-slate-100/80 dark:bg-slate-800/70 p-2.5 rounded-xl">
+            <p class="text-[10px] text-slate-400 font-semibold">Arus Kas</p>
+            <p id="weeklyNetCash" class="text-xs font-black text-emerald-500 mt-0.5">+Rp 0</p>
+          </div>
+          <div class="bg-slate-100/80 dark:bg-slate-800/70 p-2.5 rounded-xl">
+            <p class="text-[10px] text-slate-400 font-semibold">Tugas</p>
+            <p id="weeklyTaskRatio" class="text-xs font-black mt-0.5">0/0 Selesai</p>
+          </div>
+          <div class="bg-slate-100/80 dark:bg-slate-800/70 p-2.5 rounded-xl">
+            <p class="text-[10px] text-slate-400 font-semibold">Presensi</p>
+            <p id="weeklyAttendRatio" class="text-xs font-black text-indigo-600 dark:text-indigo-400 mt-0.5">0% Hadir</p>
+          </div>
+        </div>
+      </div>
+
       <!-- JADWAL HARI INI -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
@@ -142,14 +164,21 @@
         <div id="rutinitasList" class="space-y-2"></div>
       </div>
 
-      <!-- BUDGET BULAN INI -->
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
-        <div class="flex items-center justify-between text-xs mb-2">
+      <!-- BUDGET BULAN INI & DAILY SAFE ALLOWANCE -->
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
           <span class="font-extrabold">Budget Bulan Ini</span>
           <span id="budgetSummaryText" class="font-bold text-slate-400">Rp 0 / Rp 2.000.000</span>
         </div>
         <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
           <div id="budgetProgressBar" class="bg-indigo-600 h-2.5 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Jatah Harian Aman</p>
+            <p id="dailySpentInfoText" class="text-[10px] text-slate-400">Terpakai hari ini: Rp 0</p>
+          </div>
+          <span id="dailySafeAllowanceText" class="text-xs font-black px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Rp 0 / hari</span>
         </div>
       </div>
 
@@ -178,7 +207,7 @@
         </div>
       </div>
 
-      <!-- GRAFIK ANALITIK KEUANGAN (BULANAN & DONAT KATEGORI) -->
+      <!-- GRAFIK ANALITIK KEUANGAN -->
       <div class="grid grid-cols-1 gap-3">
         <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
           <h3 class="font-extrabold text-xs text-slate-500 uppercase tracking-wider mb-2">Grafik Arus Kas Bulanan</h3>
@@ -201,6 +230,15 @@
         <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden mt-2.5">
           <div id="goalProgressBar" class="bg-amber-500 h-2.5 rounded-full transition-all" style="width: 0%"></div>
         </div>
+      </div>
+
+      <!-- TAGIHAN BERULANG (RECURRING BILLS) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-sm">Tagihan & Langganan Rutin</h3>
+          <button onclick="openTagihanModal()" class="text-xs font-extrabold text-indigo-600">+ Tagihan</button>
+        </div>
+        <div id="tagihanList" class="space-y-2"></div>
       </div>
 
       <!-- SPLIT BILL & PIUTANG -->
@@ -253,8 +291,11 @@
           <p id="kuliahSubHeader" class="text-xs text-slate-400 truncate">PS1IF-14-REG-03 • 16 Pertemuan</p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button onclick="exportJadwalPDF()" class="px-3 py-2 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-sm">
-            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Jadwal PDF
+          <button onclick="exportKalenderICS()" class="px-2.5 py-2 rounded-2xl bg-sky-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-sm" title="Impor ke Google Calendar">
+            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> .ICS
+          </button>
+          <button onclick="exportJadwalPDF()" class="px-2.5 py-2 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-sm">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> PDF
           </button>
           <button onclick="openJadwalModal()" class="px-3 py-2 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold shadow-sm">+ Jadwal</button>
         </div>
@@ -290,7 +331,7 @@
         <div id="ujianList" class="space-y-2.5"></div>
       </div>
 
-      <!-- SUB 3: IPK & CUSTOM BOBOT -->
+      <!-- SUB 3: IPK & WHAT-IF GRADE PLANNER -->
       <div id="sub-ipk" class="sub-kuliah hidden space-y-3">
         <div class="rounded-3xl bg-gradient-to-r from-indigo-600 to-violet-700 p-4 text-white flex items-center justify-between shadow-md">
           <div>
@@ -305,10 +346,21 @@
             <button onclick="document.getElementById('modal-nilai').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl bg-white text-indigo-700 text-[11px] font-extrabold">+ Matkul</button>
           </div>
         </div>
+
+        <!-- SIMULASI TARGET UAS (WHAT-IF PLANNER) -->
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2">
+          <p class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Simulasi Target Minimal Nilai UAS</p>
+          <div class="flex gap-2">
+            <input id="targetIpsInput" type="number" step="0.01" min="1" max="4" placeholder="Target IPS (cth: 3.75)" class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+            <button onclick="hitungTargetUAS()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Hitung</button>
+          </div>
+          <div id="whatIfResultBox" class="hidden pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300"></div>
+        </div>
+
         <div id="nilaiList" class="space-y-2.5"></div>
       </div>
 
-      <!-- SUB 4: FOCUS POMODORO & CATATAN CEPAT -->
+      <!-- SUB 4: FOCUS POMODORO & CLOUD SCRATCHPAD -->
       <div id="sub-focus" class="sub-kuliah hidden space-y-3">
         <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 text-center space-y-4">
           <span class="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600">Deep Work Pomodoro</span>
@@ -321,19 +373,19 @@
           </div>
         </div>
 
-        <!-- SCRATCHPAD / CATATAN CEPAT -->
+        <!-- CLOUD SCRATCHPAD -->
         <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
           <div class="flex items-center justify-between">
             <h4 class="font-extrabold text-xs flex items-center gap-1.5">
               <i data-lucide="notebook-pen" class="w-4 h-4 text-indigo-500"></i>
-              <span>Catatan Cepat & Ide (Auto-Save)</span>
+              <span>Catatan Cepat & Ide (Cloud Sync)</span>
             </h4>
             <div class="flex items-center gap-1.5">
               <button onclick="salinCatatanFokus()" class="px-2.5 py-1 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold">Salin</button>
               <button onclick="hapusCatatanFokus()" class="px-2.5 py-1 rounded-xl bg-rose-500/10 text-rose-500 text-[10px] font-extrabold">Bersihkan</button>
             </div>
           </div>
-          <textarea id="focusNotesInput" oninput="simpanCatatanFokus()" rows="5" placeholder="Tulis rumus singkat, poin materi kuliah, daftar perintah, atau ide ngoding di sini... Otomatis tersimpan!" class="w-full p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+          <textarea id="focusNotesInput" oninput="simpanCatatanFokus()" rows="5" placeholder="Tulis rumus singkat, poin materi kuliah, atau ide ngoding... Tekan Sync di atas untuk backup ke Google Sheets!" class="w-full p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
         </div>
       </div>
     </section>
@@ -396,7 +448,7 @@
 
       <!-- CLOUD SYNC & BACKUP -->
       <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Cloud Sync & Restore (v7.2)</p>
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Cloud Sync & Restore (v8.0)</p>
         <button onclick="pullFromCloud()" class="w-full py-3 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-extrabold flex items-center justify-center gap-2">
           <i data-lucide="cloud-download" class="w-4 h-4"></i> Tarik Semua Data dari Google Sheets (Pull)
         </button>
@@ -524,6 +576,55 @@
           <input id="txCatatan" type="text" placeholder="Contoh: Makan siang ayam geprek / Bensin" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold" />
         </div>
         <button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold shadow-md">Simpan Transaksi</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAGIHAN RUTIN (RECURRING BILLS) -->
+  <div id="modal-tagihan" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
+    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Tambah Tagihan / Langganan Rutin</h3>
+        <button onclick="closeModal('modal-tagihan')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="simpanTagihan(event)" class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">Nama Tagihan</label>
+          <input id="tghNama" type="text" placeholder="Contoh: Kuota Internet / Kas Kelas / Hosting" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Nominal (Rp)</label>
+            <input id="tghNominal" type="number" placeholder="Contoh: 50000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Siklus (Hari)</label>
+            <input id="tghSiklus" type="number" value="30" placeholder="30" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Akun Bayar</label>
+            <select id="tghAkun" class="w-full px-2.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
+              <option value="E-Wallet">E-Wallet</option>
+              <option value="Bank">Bank</option>
+              <option value="Tunai">Tunai</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Kategori</label>
+            <select id="tghKategori" class="w-full px-2.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
+              <option value="Kuliah & Akademik">Kuliah</option>
+              <option value="Jajan / Hiburan">Hiburan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Jatuh Tempo</label>
+            <input id="tghTempo" type="date" required class="w-full px-2.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold shadow-md">Simpan Tagihan Rutin</button>
       </form>
     </div>
   </div>

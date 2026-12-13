@@ -155,7 +155,47 @@ function uploadFotoProfil(e) {
 }
 
 // ==========================================
-// POMODORO FOCUS TIMER & SCRATCHPAD NOTES
+// WEEKLY REVIEW CARD (7 HARI TERAKHIR)
+// ==========================================
+function renderWeeklyReview() {
+  const cashEl = document.getElementById('weeklyNetCash');
+  const taskEl = document.getElementById('weeklyTaskRatio');
+  const attendEl = document.getElementById('weeklyAttendRatio');
+  if (!cashEl || !taskEl || !attendEl) return;
+
+  const today = new Date(getTodayDateStr() + 'T00:00:00');
+  const sevenDaysAgo = new Date(today);
+  sevenDaysAgo.setDate(today.getDate() - 6);
+
+  let weekIn = 0, weekOut = 0;
+  dataKeuangan.forEach(tx => {
+    if (tx.kategori === 'Transfer Keluar' || tx.kategori === 'Transfer Masuk') return;
+    const d = new Date(normalizeDateStr(tx.tanggal) + 'T00:00:00');
+    if (d >= sevenDaysAgo && d <= today) {
+      if (tx.jenis === 'Pemasukan') weekIn += Number(tx.nominal) || 0;
+      else weekOut += Number(tx.nominal) || 0;
+    }
+  });
+
+  const net = weekIn - weekOut;
+  cashEl.textContent = (net >= 0 ? '+' : '-') + formatRupiah(Math.abs(net));
+  cashEl.className = `text-xs font-black mt-0.5 ${net >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
+
+  const totalTgs = dataTugas.length;
+  const doneTgs = dataTugas.filter(t => t.status === 'Selesai').length;
+  taskEl.textContent = `${doneTgs}/${totalTgs} Selesai`;
+
+  let sumHadir = 0, sumTotal = 0;
+  dataJadwal.forEach(j => {
+    sumHadir += Number(j.hadir) || 0;
+    sumTotal += Number(j.total_pertemuan) || 16;
+  });
+  const attendPct = sumTotal > 0 ? Math.round((sumHadir / sumTotal) * 100) : 0;
+  attendEl.textContent = `${attendPct}% Hadir`;
+}
+
+// ==========================================
+// POMODORO FOCUS TIMER & CLOUD SCRATCHPAD
 // ==========================================
 let pomoSeconds = 25 * 60;
 let pomoInterval = null;
@@ -196,12 +236,18 @@ function resetPomodoro() {
 
 function loadCatatanFokus() {
   const box = document.getElementById('focusNotesInput');
-  if (box) box.value = localStorage.getItem('ezar_focus_notes') || '';
+  if (box) box.value = focusNoteMeta.isi || '';
 }
 
 function simpanCatatanFokus() {
   const box = document.getElementById('focusNotesInput');
-  if (box) localStorage.setItem('ezar_focus_notes', box.value);
+  if (!box) return;
+  focusNoteMeta.isi = box.value;
+  focusNoteMeta.updatedAt = new Date().toISOString();
+  focusNoteMeta.isSynced = false;
+  localStorage.setItem('ezar_focus_meta', JSON.stringify(focusNoteMeta));
+  localStorage.setItem('ezar_focus_notes', box.value);
+  updateSyncBadge();
 }
 
 function salinCatatanFokus() {
@@ -219,7 +265,7 @@ function hapusCatatanFokus() {
   if (!box || !box.value.trim()) return;
   if (!confirm('Bersihkan seluruh isi catatan cepat ini?')) return;
   box.value = '';
-  localStorage.removeItem('ezar_focus_notes');
+  simpanCatatanFokus();
   showToast('Catatan dibersihkan.');
 }
 
@@ -251,6 +297,7 @@ function renderAll() {
   renderUjian();
   renderNilai();
   renderRutinitas();
+  renderWeeklyReview();
   updateSyncBadge();
   lucide.createIcons();
 }

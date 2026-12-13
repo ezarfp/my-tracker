@@ -213,6 +213,76 @@ function jalankanQuickCommand(e) {
 }
 
 // ==========================================
+// TAGIHAN BERULANG (RECURRING BILLS)
+// ==========================================
+function openTagihanModal() {
+  const inputDate = document.getElementById('tghTempo');
+  if (inputDate) inputDate.value = getTodayDateStr();
+  document.getElementById('modal-tagihan').classList.remove('hidden');
+}
+
+function simpanTagihan(e) {
+  e.preventDefault();
+  dataTagihan.unshift({
+    id: 'tgh-' + Date.now(),
+    nama: document.getElementById('tghNama').value.trim(),
+    nominal: Number(document.getElementById('tghNominal').value) || 0,
+    akun: document.getElementById('tghAkun').value,
+    kategori: document.getElementById('tghKategori').value,
+    siklus_hari: Number(document.getElementById('tghSiklus').value) || 30,
+    jatuh_tempo: normalizeDateStr(document.getElementById('tghTempo').value || getTodayDateStr()),
+    isSynced: false
+  });
+  e.target.reset();
+  closeModal('modal-tagihan');
+  saveLocal();
+  showToast('Tagihan rutin berhasil ditambahkan!');
+}
+
+function bayarTagihan(id) {
+  const item = dataTagihan.find(t => t.id === id);
+  if (!item) return;
+
+  const today = getTodayDateStr();
+  const nom = Number(item.nominal) || 0;
+
+  // 1. Catat otomatis ke pengeluaran keuangan
+  dataKeuangan.unshift({
+    id: 'tx-' + Date.now(),
+    tanggal: today,
+    jenis: 'Pengeluaran',
+    kategori: item.kategori || 'Kuliah & Akademik',
+    akun: item.akun || 'E-Wallet',
+    nominal: nom,
+    catatan: `Tagihan Rutin: ${item.nama}`,
+    updatedAt: new Date().toISOString(),
+    isSynced: false
+  });
+
+  // 2. Majukan jatuh tempo berikutnya
+  const baseDate = new Date(item.jatuh_tempo + 'T00:00:00');
+  const nowDate = new Date(today + 'T00:00:00');
+  const startCalc = baseDate > nowDate ? baseDate : nowDate;
+  startCalc.setDate(startCalc.getDate() + (Number(item.siklus_hari) || 30));
+  const y = startCalc.getFullYear();
+  const m = String(startCalc.getMonth() + 1).padStart(2, '0');
+  const d = String(startCalc.getDate()).padStart(2, '0');
+
+  item.jatuh_tempo = `${y}-${m}-${d}`;
+  item.isSynced = false;
+
+  saveLocal();
+  showToast(`✅ ${item.nama} (${formatRupiah(nom)}) dibayar & jadwal dimajukan!`);
+}
+
+function hapusTagihan(id) {
+  if (!confirm('Hapus tagihan rutin ini?')) return;
+  dataTagihan = dataTagihan.filter(t => t.id !== id);
+  deletedTagihan.push(id);
+  saveLocal();
+}
+
+// ==========================================
 // GOAL TABUNGAN & PIUTANG / SPLIT BILL
 // ==========================================
 function openGoalModal() {
@@ -286,7 +356,6 @@ function renderChartsKeuangan() {
   const isDark = document.documentElement.classList.contains('dark');
   const textColor = isDark ? '#94a3b8' : '#64748b';
 
-  // 1. Grafik Arus Kas Bulanan (6 Bulan Terakhir)
   const monthlyMap = {};
   dataKeuangan.forEach(tx => {
     if (tx.kategori === 'Transfer Keluar' || tx.kategori === 'Transfer Masuk') return;
@@ -321,7 +390,6 @@ function renderChartsKeuangan() {
     });
   }
 
-  // 2. Grafik Donat Pengeluaran per Kategori
   const katMap = {};
   dataKeuangan.forEach(tx => {
     if (tx.jenis === 'Pengeluaran' && tx.kategori !== 'Transfer Keluar') {
@@ -354,16 +422,19 @@ function renderChartsKeuangan() {
 }
 
 // ==========================================
-// MASTER RENDER KEUANGAN
+// MASTER RENDER KEUANGAN & DAILY ALLOWANCE
 // ==========================================
 function renderKeuangan() {
   let saldoTunai = 0, saldoBank = 0, saldoEwallet = 0, brankas = 0;
-  const bulanIni = getTodayDateStr().slice(0, 7);
+  const todayStr = getTodayDateStr();
+  const bulanIni = todayStr.slice(0, 7);
   let keluarBulanIni = 0;
+  let keluarHariIni = 0;
 
   dataKeuangan.forEach(tx => {
     const nom = Number(tx.nominal) || 0;
     const isTabungan = tx.kategori === 'Tabungan';
+    const txDate = normalizeDateStr(tx.tanggal);
     if (isTabungan) {
       brankas += tx.jenis === 'Pemasukan' ? nom : -nom;
     } else if (tx.jenis === 'Pemasukan') {
@@ -375,8 +446,11 @@ function renderKeuangan() {
       else if (tx.akun === 'Bank') saldoBank -= nom;
       else saldoEwallet -= nom;
 
-      if (normalizeDateStr(tx.tanggal).startsWith(bulanIni) && tx.kategori !== 'Transfer Keluar') {
+      if (txDate.startsWith(bulanIni) && tx.kategori !== 'Transfer Keluar') {
         keluarBulanIni += nom;
+      }
+      if (txDate === todayStr && tx.kategori !== 'Transfer Keluar') {
+        keluarHariIni += nom;
       }
     }
   });
@@ -390,13 +464,28 @@ function renderKeuangan() {
   document.getElementById('saldoBank').textContent = mask(saldoBank);
   document.getElementById('saldoEwallet').textContent = mask(saldoEwallet);
 
-  // Budget Progress Home
+  // Budget Progress & Daily Safe Allowance
   const pctBudget = Math.min(100, Math.round((keluarBulanIni / (budgetBulanan || 1)) * 100));
   document.getElementById('budgetSummaryText').textContent = `${formatRupiah(keluarBulanIni)} / ${formatRupiah(budgetBulanan)}`;
   const barBudget = document.getElementById('budgetProgressBar');
   if (barBudget) {
     barBudget.style.width = pctBudget + '%';
     barBudget.className = `h-2.5 rounded-full transition-all duration-500 ${pctBudget >= 85 ? 'bg-rose-500' : pctBudget >= 60 ? 'bg-amber-500' : 'bg-indigo-600'}`;
+  }
+
+  const [yr, mo, dy] = todayStr.split('-').map(Number);
+  const daysInMonth = new Date(yr, mo, 0).getDate();
+  const remainingDays = Math.max(1, daysInMonth - dy + 1);
+  const remainingBudget = Math.max(0, budgetBulanan - keluarBulanIni);
+  const dailySafe = Math.floor(remainingBudget / remainingDays);
+
+  const dailySafeEl = document.getElementById('dailySafeAllowanceText');
+  if (dailySafeEl) {
+    dailySafeEl.textContent = `${formatRupiah(dailySafe)} / hari`;
+  }
+  const dailySpentEl = document.getElementById('dailySpentInfoText');
+  if (dailySpentEl) {
+    dailySpentEl.textContent = `Terpakai hari ini: ${formatRupiah(keluarHariIni)} • Sisa ${remainingDays} hari`;
   }
 
   // Goal Progress
@@ -406,6 +495,39 @@ function renderKeuangan() {
     goalTitle.textContent = namaTabungan;
     document.getElementById('goalNominalDisplay').textContent = `${formatRupiah(brankas)} / ${formatRupiah(targetTabungan)} (${goalPct}%)`;
     document.getElementById('goalProgressBar').style.width = goalPct + '%';
+  }
+
+  // Recurring Bills / Tagihan List
+  const tghContainer = document.getElementById('tagihanList');
+  if (tghContainer) {
+    const todayObj = new Date(todayStr + 'T00:00:00');
+    tghContainer.innerHTML = dataTagihan.length
+      ? dataTagihan.map(t => {
+        const dueObj = new Date(normalizeDateStr(t.jatuh_tempo) + 'T00:00:00');
+        const diffDays = Math.round((dueObj - todayObj) / 86400000);
+        const statusBadge = diffDays < 0
+          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500">Telat ${Math.abs(diffDays)} hari</span>`
+          : diffDays === 0
+            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600">Jatuh Tempo Hari Ini</span>`
+            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600">H-${diffDays}</span>`;
+
+        return `
+          <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${statusBadge}
+                <span class="text-[10px] text-slate-400">Tiap ${t.siklus_hari} hari • ${t.akun}</span>
+              </div>
+              <p class="font-extrabold text-xs mt-1 truncate">${t.nama} • ${formatRupiah(t.nominal)}</p>
+              <p class="text-[10px] text-slate-400">Tempo: ${formatDisplayDate(t.jatuh_tempo)}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="bayarTagihan('${t.id}')" class="px-2.5 py-1.5 bg-emerald-600 text-white text-[10px] font-extrabold rounded-xl shadow-sm active:scale-95 transition">Bayar</button>
+              <button onclick="hapusTagihan('${t.id}')" class="text-slate-400 hover:text-rose-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>`;
+      }).join('')
+      : `<div class="text-center py-3 text-xs text-slate-400">Belum ada tagihan rutin (kuota, kas, langganan).</div>`;
   }
 
   // Split Bill / Piutang List
