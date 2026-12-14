@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ezar Tracker v8.0</title>
+  <title>Ezar Tracker v9.0</title>
   <meta name="theme-color" content="#4f46e5" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon.png" />
@@ -22,15 +22,47 @@
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen pb-28 select-none transition-colors duration-200">
 
-  <!-- TOP HEADER -->
-  <header class="sticky top-0 z-30 bg-slate-100/85 dark:bg-slate-950/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80 px-4 py-3">
+  <!-- PIN LOCK OVERLAY (LIQUID GLASS) -->
+  <div id="pinLockScreen" class="hidden fixed inset-0 z-50 liquid-glass-header backdrop-blur-2xl flex flex-col items-center justify-center px-6">
+    <div class="w-full max-w-xs text-center space-y-5">
+      <div class="w-14 h-14 rounded-3xl bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-indigo-600/30">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h2 class="font-extrabold text-lg">Ezar Tracker v9.0</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Masukkan PIN keamanan untuk membuka catatan</p>
+      </div>
+      <div id="pinDotsContainer" class="flex items-center justify-center gap-3 py-1"></div>
+      <p id="pinErrorMsg" class="hidden text-[11px] font-extrabold text-rose-500">PIN salah, silakan coba lagi!</p>
+
+      <div class="grid grid-cols-3 gap-3 pt-2">
+        <button type="button" onclick="pressPinKey(1)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">1</button>
+        <button type="button" onclick="pressPinKey(2)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">2</button>
+        <button type="button" onclick="pressPinKey(3)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">3</button>
+        <button type="button" onclick="pressPinKey(4)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">4</button>
+        <button type="button" onclick="pressPinKey(5)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">5</button>
+        <button type="button" onclick="pressPinKey(6)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">6</button>
+        <button type="button" onclick="pressPinKey(7)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">7</button>
+        <button type="button" onclick="pressPinKey(8)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">8</button>
+        <button type="button" onclick="pressPinKey(9)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">9</button>
+        <div></div>
+        <button type="button" onclick="pressPinKey(0)" class="h-14 rounded-2xl liquid-glass-nav font-extrabold text-lg active:scale-95 transition">0</button>
+        <button type="button" onclick="backspacePinKey()" class="h-14 rounded-2xl liquid-glass-nav flex items-center justify-center text-rose-500 active:scale-95 transition">
+          <i data-lucide="delete" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER (LIQUID GLASS) -->
+  <header class="sticky top-0 z-30 liquid-glass-header border-b border-white/60 dark:border-slate-800/80 px-4 py-3">
     <div class="max-w-md mx-auto flex items-center justify-between">
       <div class="flex items-center gap-2.5">
         <img src="./icon.png" onerror="this.style.display='none'" class="w-9 h-9 rounded-2xl object-cover shadow-md" alt="Logo" />
         <div>
           <div class="flex items-center gap-1.5">
             <h1 class="font-extrabold text-sm tracking-tight">Ezar Tracker</h1>
-            <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">v8.0</span>
+            <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">v9.0</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
             <span id="onlineDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -43,7 +75,7 @@
 
       <div class="flex items-center gap-2">
         <button id="btnInstallApp" onclick="triggerInstallPWA()" class="hidden px-2.5 py-2 rounded-2xl bg-emerald-600 text-white text-[11px] font-extrabold shadow-sm">Install</button>
-        <button onclick="toggleDarkMode()" class="w-9 h-9 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 shadow-sm active:scale-95 transition">
+        <button onclick="toggleDarkMode()" class="w-9 h-9 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 shadow-sm active:scale-95 transition">
           <i data-lucide="moon" class="w-4 h-4"></i>
         </button>
         <button id="btnSync" onclick="syncAllData()" class="px-3.5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md active:scale-95 transition">
@@ -60,11 +92,14 @@
     <section id="tab-home" class="tab-section space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <p id="homeDateHeader" class="text-xs font-semibold text-slate-400">Minggu, 13 Des 2026 • WIB</p>
+          <p id="homeDateHeader" class="text-xs font-semibold text-slate-400">Senin, 14 Des 2026 • WIB</p>
           <h2 id="homeGreeting" class="text-xl font-extrabold tracking-tight mt-0.5">Halo, Ezar 👋</h2>
         </div>
         <span id="lastSyncTime" class="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Sync: -</span>
       </div>
+
+      <!-- BANNER PERINGATAN TAGIHAN H-3 -->
+      <div id="homeBillAlertBox" class="hidden space-y-2"></div>
 
       <!-- SALDO HERO CARD -->
       <div class="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 p-5 text-white shadow-xl shadow-indigo-600/20">
@@ -193,13 +228,14 @@
 
     <!-- ==================== TAB 2: DUIT / KEUANGAN ==================== -->
     <section id="tab-duit" class="tab-section hidden space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
           <h2 class="text-lg font-extrabold">Keuangan & Brankas</h2>
-          <p class="text-xs text-slate-400">Kelola arus kas, grafik & tabungan</p>
+          <p class="text-xs text-slate-400 truncate">Arus kas, multi-target & ekspor laporan</p>
         </div>
-        <div class="flex items-center gap-2">
-          <button onclick="openPdfKeuanganModal()" class="px-3 py-2 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="exportKeuanganCSV()" class="px-2.5 py-2 rounded-2xl bg-sky-600 text-white text-xs font-extrabold shadow-sm" title="Ekspor Excel / CSV">CSV</button>
+          <button onclick="openPdfKeuanganModal()" class="px-2.5 py-2 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1 shadow-sm">
             <i data-lucide="file-down" class="w-3.5 h-3.5"></i> PDF
           </button>
           <button onclick="openTransaksiModal('Pengeluaran')" class="px-3 py-2 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold shadow-sm">+ Catat</button>
@@ -218,17 +254,13 @@
         </div>
       </div>
 
-      <!-- GOAL TABUNGAN -->
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
-        <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[10px] font-black uppercase tracking-wider text-amber-500">Target Brankas Tabungan</span>
-          <button onclick="openGoalModal()" class="text-xs font-bold text-indigo-600">Ubah Target</button>
+      <!-- MULTI-TARGET BRANKAS TABUNGAN -->
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black uppercase tracking-wider text-amber-500">Multi-Target Brankas Tabungan</span>
+          <button onclick="openGoalModal()" class="text-xs font-extrabold text-indigo-600">+ Target Baru</button>
         </div>
-        <h4 id="goalTitleDisplay" class="font-extrabold text-sm">Dana Darurat</h4>
-        <p id="goalNominalDisplay" class="text-xs text-slate-400 mt-0.5">Rp 0 / Rp 2.000.000 (0%)</p>
-        <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden mt-2.5">
-          <div id="goalProgressBar" class="bg-amber-500 h-2.5 rounded-full transition-all" style="width: 0%"></div>
-        </div>
+        <div id="goalsListContainer" class="space-y-2"></div>
       </div>
 
       <!-- TAGIHAN BERULANG (RECURRING BILLS) -->
@@ -249,19 +281,33 @@
         <div id="piutangList" class="space-y-2"></div>
       </div>
 
-      <!-- FILTER RIWAYAT -->
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5">
-          <button onclick="setFilterKeu('ALL')" data-filter="ALL" class="filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm">Semua</button>
-          <button onclick="setFilterKeu('Pemasukan')" data-filter="Pemasukan" class="filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Masuk</button>
-          <button onclick="setFilterKeu('Pengeluaran')" data-filter="Pengeluaran" class="filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Keluar</button>
+      <!-- PENCARIAN & FILTER RIWAYAT -->
+      <div class="space-y-2">
+        <div class="flex items-center gap-2">
+          <div class="flex-1 flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-2">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400"></i>
+            <input type="text" oninput="setSearchKeu(this.value)" placeholder="Cari catatan / kategori..." class="w-full text-xs bg-transparent focus:outline-none" />
+          </div>
+          <select onchange="setFilterPeriodeKeu(this.value)" class="text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-2.5 py-2">
+            <option value="ALL">Semua Waktu</option>
+            <option value="THIS_MONTH">Bulan Ini</option>
+            <option value="LAST_MONTH">Bulan Lalu</option>
+          </select>
         </div>
-        <select onchange="setFilterAkun(this.value)" class="text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5">
-          <option value="ALL">Semua Akun</option>
-          <option value="Tunai">Tunai</option>
-          <option value="Bank">Bank</option>
-          <option value="E-Wallet">E-Wallet</option>
-        </select>
+
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button onclick="setFilterKeu('ALL')" data-filter="ALL" class="filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm">Semua</button>
+            <button onclick="setFilterKeu('Pemasukan')" data-filter="Pemasukan" class="filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Masuk</button>
+            <button onclick="setFilterKeu('Pengeluaran')" data-filter="Pengeluaran" class="filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Keluar</button>
+          </div>
+          <select onchange="setFilterAkun(this.value)" class="text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-2.5 py-1.5">
+            <option value="ALL">Semua Akun</option>
+            <option value="Tunai">Tunai</option>
+            <option value="Bank">Bank</option>
+            <option value="E-Wallet">E-Wallet</option>
+          </select>
+        </div>
       </div>
 
       <div id="transaksiList" class="space-y-2"></div>
@@ -330,20 +376,37 @@
         <div id="ujianList" class="space-y-2.5"></div>
       </div>
 
-      <!-- SUB 3: IPK & WHAT-IF GRADE PLANNER -->
+      <!-- SUB 3: MULTI-SEMESTER IPK & WHAT-IF GRADE PLANNER -->
       <div id="sub-ipk" class="sub-kuliah hidden space-y-3">
         <div class="rounded-3xl bg-gradient-to-r from-indigo-600 to-violet-700 p-4 text-white flex items-center justify-between shadow-md">
           <div>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Estimasi Indeks Prestasi</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Estimasi IPS / IPK</p>
             <div class="flex items-baseline gap-2 mt-0.5">
               <h3 id="ipsDisplay" class="text-3xl font-black">0.00</h3>
               <span id="totalSksDisplay" class="text-xs font-bold text-indigo-200">0 SKS</span>
             </div>
+            <p id="ipkKumulatifDisplay" class="text-[11px] font-bold text-amber-300 mt-1">IPK Kumulatif: 0.00 (0 SKS)</p>
           </div>
           <div class="flex flex-col gap-1.5">
             <button onclick="exportTranskripPDF()" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-extrabold">Transkrip PDF</button>
             <button onclick="document.getElementById('modal-nilai').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl bg-white text-indigo-700 text-[11px] font-extrabold">+ Matkul</button>
           </div>
+        </div>
+
+        <!-- FILTER SEMESTER -->
+        <div class="flex items-center justify-between bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+          <span class="text-xs font-extrabold text-slate-500">Filter Semester</span>
+          <select onchange="setSemesterFilter(this.value)" class="text-xs font-extrabold bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-1.5">
+            <option value="ALL">Semua Semester (IPK)</option>
+            <option value="1">Semester 1</option>
+            <option value="2">Semester 2</option>
+            <option value="3">Semester 3</option>
+            <option value="4">Semester 4</option>
+            <option value="5">Semester 5</option>
+            <option value="6">Semester 6</option>
+            <option value="7">Semester 7</option>
+            <option value="8">Semester 8</option>
+          </select>
         </div>
 
         <!-- SIMULASI TARGET UAS (WHAT-IF PLANNER) -->
@@ -361,11 +424,12 @@
 
       <!-- SUB 4: FOCUS POMODORO & CLOUD SCRATCHPAD -->
       <div id="sub-focus" class="sub-kuliah hidden space-y-3">
-        <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 text-center space-y-4">
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
           <span class="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600">Deep Work Pomodoro</span>
           <h3 id="pomoTimerDisplay" class="text-5xl font-black tracking-tight tabular-nums">25:00</h3>
+          <p id="pomoSessionCount" class="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">0 Sesi Hari Ini (0 Menit)</p>
           <p class="text-xs text-slate-400">Fokus 25 menit tanpa distraksi HP untuk ngoding atau nugas.</p>
-          <div class="flex items-center justify-center gap-2.5 pt-2">
+          <div class="flex items-center justify-center gap-2.5 pt-1">
             <button onclick="startPomodoro()" class="px-5 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold shadow-md">Mulai</button>
             <button onclick="pausePomodoro()" class="px-5 py-2.5 rounded-2xl bg-amber-500 text-slate-950 text-xs font-extrabold">Jeda</button>
             <button onclick="resetPomodoro()" class="px-4 py-2.5 rounded-2xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">Reset</button>
@@ -384,7 +448,7 @@
               <button onclick="hapusCatatanFokus()" class="px-2.5 py-1 rounded-xl bg-rose-500/10 text-rose-500 text-[10px] font-extrabold">Bersihkan</button>
             </div>
           </div>
-          <textarea id="focusNotesInput" oninput="simpanCatatanFokus()" rows="5" placeholder="Tulis rumus singkat, poin materi kuliah, atau ide ngoding... Tekan Sync di atas untuk backup ke Google Sheets!" class="w-full p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+          <textarea id="focusNotesInput" oninput="simpanCatatanFokus()" rows="5" placeholder="Tulis rumus singkat, poin materi kuliah, atau ide ngoding... Otomatis tersinkron ke Google Sheets!" class="w-full p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
         </div>
       </div>
     </section>
@@ -393,7 +457,7 @@
     <section id="tab-profil" class="tab-section hidden space-y-4">
       <h2 class="text-lg font-extrabold">Profil & Pengaturan Sistem</h2>
 
-      <!-- KARTU IDENTITAS LENGKAP (4 FIELD) -->
+      <!-- KARTU IDENTITAS LENGKAP -->
       <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
         <div class="flex items-center gap-3.5">
           <div class="relative shrink-0">
@@ -413,41 +477,64 @@
         <form onsubmit="simpanProfil(event)" class="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div>
             <label class="block text-[10px] font-bold text-slate-400 mb-1">Nama Lengkap</label>
-            <input id="inputProfNama" type="text" placeholder="Contoh: Ezar Faad Pratama" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="inputProfNama" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
           </div>
           <div>
             <label class="block text-[10px] font-bold text-slate-400 mb-1">Universitas / Kampus</label>
-            <input id="inputProfUniv" type="text" placeholder="Contoh: Telkom University Purwokerto" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="inputProfUniv" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[10px] font-bold text-slate-400 mb-1">Program Studi / Jurusan</label>
-              <input id="inputProfJurusan" type="text" placeholder="Contoh: S1 Teknik Informatika" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="inputProfJurusan" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
             </div>
             <div>
               <label class="block text-[10px] font-bold text-slate-400 mb-1">Kelas / NIM</label>
-              <input id="inputProfKelas" type="text" placeholder="Contoh: PS1IF-14-REG-03" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="inputProfKelas" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
             </div>
           </div>
           <button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-md active:scale-95 transition">Simpan Profil Lengkap</button>
         </form>
       </div>
 
+      <!-- KEAMANAN PIN & PRIVASI -->
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Keamanan PIN & Privasi</span>
+          <span id="pinStatusBadge" class="text-[10px] font-black px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-500">NONAKTIF</span>
+        </div>
+
+        <form onsubmit="simpanPengaturanPin(event)" class="flex gap-2">
+          <input id="inputSetPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN 4-6 digit (kosongkan = hapus)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Terapkan</button>
+        </form>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          <label class="flex items-center justify-between text-xs font-bold cursor-pointer">
+            <span>Sembunyikan Saldo Otomatis saat Buka App</span>
+            <input id="chkAutoHideSaldo" type="checkbox" onchange="toggleAutoHideSaldoPref(this.checked)" class="w-4 h-4 accent-indigo-600" />
+          </label>
+          <label class="flex items-center justify-between text-xs font-bold cursor-pointer">
+            <span>Auto-Sync Cerdas ke Google Sheets</span>
+            <input id="chkAutoSync" type="checkbox" onchange="toggleAutoSyncPref(this.checked)" class="w-4 h-4 accent-indigo-600" />
+          </label>
+        </div>
+      </div>
+
       <!-- ZONA WAKTU WILAYAH INDONESIA -->
       <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2">
         <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Zona Waktu Jadwal & Transaksi</label>
-        <select id="selectTimezonePref" onchange="ubahZonaWaktu(this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold focus:outline-none">
+        <select id="selectTimezonePref" onchange="ubahZonaWaktu(this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">
           <option value="auto">Otomatis (Deteksi Lokasi Perangkat)</option>
           <option value="WIB">WIB — Waktu Indonesia Barat (UTC+7)</option>
           <option value="WITA">WITA — Waktu Indonesia Tengah (UTC+8)</option>
           <option value="WIT">WIT — Waktu Indonesia Timur (UTC+9)</option>
         </select>
-        <p class="text-[10px] text-slate-400">Mendukung lintas wilayah Indonesia (Jawa/Sumatera WIB, Sulawesi/Bali/Kalimantan WITA, Maluku/Papua WIT).</p>
       </div>
 
       <!-- CLOUD SYNC & BACKUP -->
       <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Cloud Sync & Restore (v8.0)</p>
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Cloud Sync & Restore (v9.0)</p>
         <button onclick="pullFromCloud()" class="w-full py-3 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-extrabold flex items-center justify-center gap-2">
           <i data-lucide="cloud-download" class="w-4 h-4"></i> Tarik Semua Data dari Google Sheets (Pull)
         </button>
@@ -462,48 +549,48 @@
         </div>
       </div>
 
-      <!-- TARGET BUDGET BULANAN -->
+      <!-- TARGET BUDGET BULANAN (AUTO-FORMAT RIBUAN) -->
       <form onsubmit="simpanBudgetBulanan(event)" class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2">
         <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Target Budget Pengeluaran Bulanan (Rp)</label>
         <div class="flex gap-2">
-          <input id="inputBudgetBulanan" type="number" placeholder="Contoh: 2000000" required class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+          <input id="inputBudgetBulanan" type="text" inputmode="numeric" oninput="formatRibuanInput(this)" placeholder="Contoh: 2.000.000" required class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
           <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Simpan</button>
         </div>
       </form>
     </section>
   </main>
 
-  <!-- BOTTOM NAVIGATION -->
+  <!-- FLOATING LIQUID GLASS BOTTOM NAVIGATION -->
   <nav class="fixed bottom-3 left-3 right-3 z-30">
-    <div class="max-w-md mx-auto bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border border-slate-200/80 dark:border-slate-800 rounded-3xl p-1.5 shadow-xl grid grid-cols-5 gap-1">
-      <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl bg-indigo-600 text-white shadow-md transition">
+    <div class="max-w-md mx-auto liquid-glass-nav rounded-3xl p-1.5 grid grid-cols-5 gap-1">
+      <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl nav-glass-active transition">
         <i data-lucide="home" class="w-4 h-4"></i>
         <span class="text-[10px] font-extrabold mt-0.5">Home</span>
       </button>
-      <button onclick="switchTab('duit')" data-tab="duit" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-500 dark:text-slate-400 transition">
+      <button onclick="switchTab('duit')" data-tab="duit" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-600 dark:text-slate-300 transition">
         <i data-lucide="wallet" class="w-4 h-4"></i>
         <span class="text-[10px] font-bold mt-0.5">Duit</span>
       </button>
-      <button onclick="switchTab('tugas')" data-tab="tugas" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-500 dark:text-slate-400 transition">
+      <button onclick="switchTab('tugas')" data-tab="tugas" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-600 dark:text-slate-300 transition">
         <i data-lucide="check-square" class="w-4 h-4"></i>
         <span class="text-[10px] font-bold mt-0.5">Tugas</span>
       </button>
-      <button onclick="switchTab('kuliah')" data-tab="kuliah" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-500 dark:text-slate-400 transition">
+      <button onclick="switchTab('kuliah')" data-tab="kuliah" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-600 dark:text-slate-300 transition">
         <i data-lucide="graduation-cap" class="w-4 h-4"></i>
         <span class="text-[10px] font-bold mt-0.5">Kuliah</span>
       </button>
-      <button onclick="switchTab('profil')" data-tab="profil" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-500 dark:text-slate-400 transition">
+      <button onclick="switchTab('profil')" data-tab="profil" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-600 dark:text-slate-300 transition">
         <i data-lucide="user" class="w-4 h-4"></i>
         <span class="text-[10px] font-bold mt-0.5">Profil</span>
       </button>
     </div>
   </nav>
 
-  <!-- ==================== MODALS ==================== -->
+  <!-- ==================== MODALS (LIQUID GLASS) ==================== -->
 
-  <!-- MODAL TRANSAKSI -->
+  <!-- MODAL TRANSAKSI (AUTO-FORMAT RIBUAN) -->
   <div id="modal-transaksi" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Catat Transaksi</h3>
         <button onclick="closeModal('modal-transaksi')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -520,7 +607,7 @@
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Nominal (Rp)</label>
-            <input id="txNominal" type="number" placeholder="Contoh: 15000 (tanpa titik)" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+            <input id="txNominal" type="text" inputmode="numeric" oninput="formatRibuanInput(this)" placeholder="Contoh: 25.000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Tanggal</label>
@@ -539,7 +626,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Kategori</label>
-            <select id="txKategori" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
+            <select id="txKategori" onchange="toggleGoalSelector()" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
               <option value="Makan & Minum">Makan & Minum</option>
               <option value="Transport / Bensin">Transport / Bensin</option>
               <option value="Kuliah & Akademik">Kuliah & Akademik</option>
@@ -549,6 +636,11 @@
               <option value="Lainnya">Lainnya</option>
             </select>
           </div>
+        </div>
+
+        <div id="wrapTxGoal" class="hidden">
+          <label class="block text-[11px] font-bold text-amber-500 mb-1">Alokasi Target Brankas</label>
+          <select id="txGoalId" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold"></select>
         </div>
 
         <div id="wrapAkunTransfer" class="hidden grid grid-cols-2 gap-2.5">
@@ -579,9 +671,9 @@
     </div>
   </div>
 
-  <!-- MODAL TAGIHAN RUTIN (RECURRING BILLS) -->
+  <!-- MODAL TAGIHAN RUTIN (AUTO-FORMAT RIBUAN) -->
   <div id="modal-tagihan" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Tambah Tagihan / Langganan Rutin</h3>
         <button onclick="closeModal('modal-tagihan')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -589,12 +681,12 @@
       <form onsubmit="simpanTagihan(event)" class="space-y-3">
         <div>
           <label class="block text-[11px] font-bold text-slate-400 mb-1">Nama Tagihan</label>
-          <input id="tghNama" type="text" placeholder="Contoh: Kuota Internet / Kas Kelas / Hosting" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+          <input id="tghNama" type="text" placeholder="Contoh: Kuota Internet / Kas Kelas" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Nominal (Rp)</label>
-            <input id="tghNominal" type="number" placeholder="Contoh: 50000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+            <input id="tghNominal" type="text" inputmode="numeric" oninput="formatRibuanInput(this)" placeholder="Contoh: 50.000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Siklus (Hari)</label>
@@ -630,7 +722,7 @@
 
   <!-- MODAL PILIH BULAN INVOICE PDF -->
   <div id="modal-pdf-keuangan" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Cetak Invoice Keuangan PDF</h3>
         <button onclick="closeModal('modal-pdf-keuangan')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -645,11 +737,11 @@
     </div>
   </div>
 
-  <!-- MODAL GOAL TABUNGAN -->
+  <!-- MODAL GOAL TABUNGAN (AUTO-FORMAT RIBUAN) -->
   <div id="modal-goal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-base">Target Brankas Tabungan</h3>
+        <h3 class="font-extrabold text-base">Tambah Target Brankas</h3>
         <button onclick="closeModal('modal-goal')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form onsubmit="simpanGoal(event)" class="space-y-3">
@@ -659,16 +751,16 @@
         </div>
         <div>
           <label class="block text-[11px] font-bold text-slate-400 mb-1">Nominal Target (Rp)</label>
-          <input id="goalTargetInput" type="number" placeholder="Contoh: 2500000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+          <input id="goalTargetInput" type="text" inputmode="numeric" oninput="formatRibuanInput(this)" placeholder="Contoh: 2.500.000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
         </div>
         <button type="submit" class="w-full py-3 rounded-2xl bg-amber-500 text-slate-950 text-xs font-extrabold">Simpan Target</button>
       </form>
     </div>
   </div>
 
-  <!-- MODAL SPLIT BILL / PIUTANG -->
+  <!-- MODAL SPLIT BILL / PIUTANG (AUTO-FORMAT RIBUAN) -->
   <div id="modal-piutang" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Catat Split Bill / Hutang-Piutang</h3>
         <button onclick="closeModal('modal-piutang')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -684,11 +776,11 @@
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Nama Teman</label>
-            <input id="ptgNama" type="text" placeholder="Contoh: Dimas / Kelompok IoT" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+            <input id="ptgNama" type="text" placeholder="Contoh: Dimas" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Nominal (Rp)</label>
-            <input id="ptgNominal" type="number" placeholder="Contoh: 35000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+            <input id="ptgNominal" type="text" inputmode="numeric" oninput="formatRibuanInput(this)" placeholder="Contoh: 35.000" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
           </div>
         </div>
         <div>
@@ -702,7 +794,7 @@
 
   <!-- MODAL RUTINITAS -->
   <div id="modal-rutinitas" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Tambah Rutinitas / Habit</h3>
         <button onclick="closeModal('modal-rutinitas')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -710,12 +802,12 @@
       <form onsubmit="simpanRutinitas(event)" class="space-y-3">
         <div>
           <label class="block text-[11px] font-bold text-slate-400 mb-1">Nama Rutinitas</label>
-          <input id="rutinNama" type="text" placeholder="Contoh: Potong Rambut / Ganti Oli Vario" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+          <input id="rutinNama" type="text" placeholder="Contoh: Potong Rambut / Ganti Oli" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Siklus Ulang (Hari)</label>
-            <input id="rutinSiklus" type="number" placeholder="Contoh: 21 (untuk 3 minggu)" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+            <input id="rutinSiklus" type="number" placeholder="21" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Jadwal Berikutnya</label>
@@ -733,7 +825,7 @@
 
   <!-- MODAL JADWAL KULIAH -->
   <div id="modal-jadwal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Tambah Jadwal Kuliah</h3>
         <button onclick="closeModal('modal-jadwal')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -763,15 +855,15 @@
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Kode Dosen</label>
-            <input id="jdwDosen" type="text" placeholder="Contoh: AMS" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+            <input id="jdwDosen" type="text" placeholder="AMS" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Ruangan</label>
-            <input id="jdwRuangan" type="text" placeholder="Contoh: REK-306" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+            <input id="jdwRuangan" type="text" placeholder="REK-306" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Pertemuan</label>
-            <input id="jdwTotal" type="number" value="16" placeholder="16" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+            <input id="jdwTotal" type="number" value="16" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
@@ -791,7 +883,7 @@
 
   <!-- MODAL UJIAN -->
   <div id="modal-ujian" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Tambah Jadwal Ujian</h3>
         <button onclick="closeModal('modal-ujian')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -830,22 +922,35 @@
     </div>
   </div>
 
-  <!-- MODAL TAMBAH MATKUL IPK -->
+  <!-- MODAL TAMBAH MATKUL IPK (MULTI-SEMESTER) -->
   <div id="modal-nilai" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Tambah Mata Kuliah & Bobot</h3>
         <button onclick="closeModal('modal-nilai')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <form onsubmit="tambahMatkulNilai(event)" class="space-y-3">
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-4 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Semester</label>
+            <select id="nilSemester" class="w-full px-2 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">
+              <option value="1">Smt 1</option>
+              <option value="2">Smt 2</option>
+              <option value="3">Smt 3</option>
+              <option value="4">Smt 4</option>
+              <option value="5">Smt 5</option>
+              <option value="6">Smt 6</option>
+              <option value="7">Smt 7</option>
+              <option value="8">Smt 8</option>
+            </select>
+          </div>
           <div class="col-span-2">
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Nama Mata Kuliah</label>
-            <input id="nilMatkul" type="text" placeholder="Contoh: Basis Data" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
+            <input id="nilMatkul" type="text" placeholder="Basis Data" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold" />
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-400 mb-1">Jumlah SKS</label>
-            <input id="nilSks" type="number" min="1" max="6" placeholder="Contoh: 3" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold" />
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">SKS</label>
+            <input id="nilSks" type="number" min="1" max="6" value="3" required class="w-full px-2.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-center" />
           </div>
         </div>
         <div>
@@ -853,26 +958,26 @@
           <div class="grid grid-cols-3 gap-2">
             <div>
               <span class="block text-[10px] text-indigo-500 font-bold mb-0.5">Bobot Tugas %</span>
-              <input id="nilBobotTugas" type="number" value="30" placeholder="30" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-center" />
+              <input id="nilBobotTugas" type="number" value="30" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-center" />
             </div>
             <div>
               <span class="block text-[10px] text-indigo-500 font-bold mb-0.5">Bobot UTS %</span>
-              <input id="nilBobotUts" type="number" value="35" placeholder="35" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-center" />
+              <input id="nilBobotUts" type="number" value="35" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-center" />
             </div>
             <div>
               <span class="block text-[10px] text-indigo-500 font-bold mb-0.5">Bobot UAS %</span>
-              <input id="nilBobotUas" type="number" value="35" placeholder="35" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-center" />
+              <input id="nilBobotUas" type="number" value="35" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-center" />
             </div>
           </div>
         </div>
-        <button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold">Tambahkan ke Simulasi IPK</button>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 text-white text-xs font-extrabold">Tambahkan ke Transkrip</button>
       </form>
     </div>
   </div>
 
   <!-- MODAL TUGAS -->
   <div id="modal-tugas" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end justify-center">
-    <div class="modal-sheet bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-5 space-y-4">
+    <div class="liquid-glass-sheet w-full max-w-md rounded-t-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base">Tambah Tugas Baru</h3>
         <button onclick="closeModal('modal-tugas')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>

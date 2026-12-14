@@ -1,30 +1,46 @@
 function refreshIconsSafe() {
-  if (typeof lucide !== 'undefined' && lucide.createIcons) {
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
     lucide.createIcons();
   }
 }
 
+function showToast(msg) {
+  const box = document.getElementById('toastBox');
+  if (!box) return;
+  box.textContent = msg;
+  box.classList.remove('opacity-0', 'translate-y-4');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => {
+    box.classList.add('opacity-0', 'translate-y-4');
+  }, 2600);
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('hidden');
+}
+
 function switchTab(tabName) {
   document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
-  const target = document.getElementById('tab-' + tabName);
+  const target = document.getElementById(`tab-${tabName}`);
   if (target) target.classList.remove('hidden');
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
     const active = btn.dataset.tab === tabName;
     btn.className = active
-      ? 'nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl bg-indigo-600 text-white shadow-md transition'
-      : 'nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-500 dark:text-slate-400 transition';
+      ? 'nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl nav-glass-active transition'
+      : 'nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-slate-800/50 transition';
   });
 
-  if (tabName === 'duit' && typeof renderChartsKeuangan === 'function') {
-    setTimeout(() => renderChartsKeuangan(), 50);
+  if (tabName === 'duit') {
+    setTimeout(renderChartsKeuangan, 60);
   }
   refreshIconsSafe();
 }
 
 function switchSubKuliah(subName) {
   document.querySelectorAll('.sub-kuliah').forEach(el => el.classList.add('hidden'));
-  const target = document.getElementById('sub-' + subName);
+  const target = document.getElementById(`sub-${subName}`);
   if (target) target.classList.remove('hidden');
 
   document.querySelectorAll('.sub-kuliah-btn').forEach(btn => {
@@ -36,105 +52,60 @@ function switchSubKuliah(subName) {
   refreshIconsSafe();
 }
 
-function closeModal(id) {
-  const el = document.getElementById(id);
-  if (el) el.classList.add('hidden');
-}
-
-function showToast(msg) {
-  const toast = document.getElementById('toastBox');
-  if (!toast) return;
-  toast.textContent = msg;
-  toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => {
-    toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
-  }, 3000);
-}
-
 function toggleDarkMode() {
   const isDark = document.documentElement.classList.toggle('dark');
-  localStorage.setItem('ezar_dark_mode', isDark);
-  if (typeof renderChartsKeuangan === 'function') renderChartsKeuangan();
-  refreshIconsSafe();
-}
-
-if (localStorage.getItem('ezar_dark_mode') === 'true') {
-  document.documentElement.classList.add('dark');
-}
-
-// ==========================================
-// USER PROFILE (4 FIELDS) & TIMEZONE SETTINGS
-// ==========================================
-function applyUserProfile() {
-  const firstName = (userProfile.nama || 'User').split(' ')[0];
-  const { label: tzLabel } = getActiveTimezoneConfig();
-
-  const greetingEl = document.getElementById('homeGreeting');
-  if (greetingEl) greetingEl.textContent = `Halo, ${firstName} 👋`;
-
-  const dateHeader = document.getElementById('homeDateHeader');
-  if (dateHeader) {
-    const hariIni = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date().getDay()];
-    dateHeader.textContent = `${hariIni}, ${formatDisplayDate(getTodayDateStr())} • ${tzLabel}`;
+  localStorage.setItem('ezar_dark_mode', isDark ? '1' : '0');
+  if (!document.getElementById('tab-duit').classList.contains('hidden')) {
+    renderChartsKeuangan();
   }
-
-  const kulSub = document.getElementById('kuliahSubHeader');
-  if (kulSub) kulSub.textContent = `${userProfile.kelas} • ${userProfile.universitas}`;
-
-  const profName = document.getElementById('profileDisplayName');
-  if (profName) profName.textContent = userProfile.nama;
-  const profUniv = document.getElementById('profileDisplayUniv');
-  if (profUniv) profUniv.textContent = userProfile.universitas;
-  const profJurusan = document.getElementById('profileDisplayJurusan');
-  if (profJurusan) profJurusan.textContent = `${userProfile.jurusan} • ${userProfile.kelas}`;
-
-  const inNama = document.getElementById('inputProfNama');
-  if (inNama) {
-    inNama.value = userProfile.nama;
-    document.getElementById('inputProfUniv').value = userProfile.universitas;
-    document.getElementById('inputProfJurusan').value = userProfile.jurusan;
-    document.getElementById('inputProfKelas').value = userProfile.kelas;
-  }
-
-  const tzSelect = document.getElementById('selectTimezonePref');
-  if (tzSelect) {
-    tzSelect.value = localStorage.getItem('ezar_tz_pref') || 'auto';
-  }
-
-  const budgetIn = document.getElementById('inputBudgetBulanan');
-  if (budgetIn) budgetIn.value = budgetBulanan;
-
-  if (userProfile.foto) {
-    const imgHome = document.getElementById('homeAvatarImg');
-    const imgProf = document.getElementById('profileAvatarImg');
-    if (imgHome) imgHome.src = userProfile.foto;
-    if (imgProf) imgProf.src = userProfile.foto;
-  }
-
-  const lastSync = localStorage.getItem('ezar_last_sync');
-  const lastSyncEl = document.getElementById('lastSyncTime');
-  if (lastSync && lastSyncEl) lastSyncEl.textContent = `Sync: ${lastSync}`;
-}
-
-function simpanProfil(e) {
-  e.preventDefault();
-  userProfile.nama = document.getElementById('inputProfNama').value.trim() || 'Ezar Faad Pratama';
-  userProfile.universitas = document.getElementById('inputProfUniv').value.trim() || 'Telkom University Purwokerto';
-  userProfile.jurusan = document.getElementById('inputProfJurusan').value.trim() || 'S1 Teknik Informatika';
-  userProfile.kelas = document.getElementById('inputProfKelas').value.trim() || 'PS1IF-14-REG-03';
-  localStorage.setItem('ezar_profile_v7', JSON.stringify(userProfile));
-  applyUserProfile();
-  showToast('Profil lengkap berhasil disimpan!');
 }
 
 function ubahZonaWaktu(val) {
   localStorage.setItem('ezar_tz_pref', val);
-  sanitizeAllData();
-  applyUserProfile();
-  renderAll();
+  updateHeaderClock();
+  showToast(`Zona waktu diatur ke ${val === 'auto' ? 'Otomatis' : val}`);
+}
+
+function updateHeaderClock() {
   const { label } = getActiveTimezoneConfig();
-  showToast(`Zona waktu aktif: ${label}`);
+  const dateHeader = document.getElementById('homeDateHeader');
+  if (dateHeader) {
+    const dayName = HARI_ORDER[new Date().getDay()];
+    dateHeader.textContent = `${dayName}, ${formatDisplayDate(getTodayDateStr())} • ${label}`;
+  }
+}
+
+function applyUserProfile() {
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+
+  setTxt('profileDisplayName', userProfile.nama || 'Ezar Faad Pratama');
+  setTxt('profileDisplayUniv', userProfile.universitas || 'Telkom University Purwokerto');
+  setTxt('profileDisplayJurusan', `${userProfile.jurusan || 'S1 Teknik Informatika'} • ${userProfile.kelas || 'PS1IF-14-REG-03'}`);
+  setTxt('kuliahSubHeader', `${userProfile.kelas || 'PS1IF-14-REG-03'} • ${userProfile.universitas || 'Telkom University'}`);
+
+  const firstName = (userProfile.nama || 'Ezar').split(' ')[0];
+  setTxt('homeGreeting', `Halo, ${firstName} 👋`);
+
+  setVal('inputProfNama', userProfile.nama || '');
+  setVal('inputProfUniv', userProfile.universitas || '');
+  setVal('inputProfJurusan', userProfile.jurusan || '');
+  setVal('inputProfKelas', userProfile.kelas || '');
+  setVal('inputBudgetBulanan', formatRibuanStr(budgetBulanan));
+
+  const avatar = document.getElementById('profileAvatarImg');
+  if (avatar && userProfile.foto) avatar.src = userProfile.foto;
+}
+
+function simpanProfil(e) {
+  e.preventDefault();
+  userProfile.nama = document.getElementById('inputProfNama').value.trim();
+  userProfile.universitas = document.getElementById('inputProfUniv').value.trim();
+  userProfile.jurusan = document.getElementById('inputProfJurusan').value.trim();
+  userProfile.kelas = document.getElementById('inputProfKelas').value.trim();
+  localStorage.setItem('ezar_profile_v7', JSON.stringify(userProfile));
+  applyUserProfile();
+  showToast('Profil lengkap berhasil disimpan!');
 }
 
 function uploadFotoProfil(e) {
@@ -142,159 +113,141 @@ function uploadFotoProfil(e) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = function (ev) {
-    const img = new Image();
-    img.onload = function () {
-      const canvas = document.createElement('canvas');
-      const size = 200;
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, size, size);
-      userProfile.foto = canvas.toDataURL('image/jpeg', 0.8);
-      localStorage.setItem('ezar_profile_v7', JSON.stringify(userProfile));
-      applyUserProfile();
-      showToast('Foto profil diperbarui!');
-    };
-    img.src = ev.target.result;
+    userProfile.foto = ev.target.result;
+    localStorage.setItem('ezar_profile_v7', JSON.stringify(userProfile));
+    applyUserProfile();
+    showToast('Foto profil diperbarui!');
   };
   reader.readAsDataURL(file);
 }
 
-// ==========================================
-// WEEKLY REVIEW CARD (7 HARI TERAKHIR)
-// ==========================================
-function renderWeeklyReview() {
-  const cashEl = document.getElementById('weeklyNetCash');
-  const taskEl = document.getElementById('weeklyTaskRatio');
-  const attendEl = document.getElementById('weeklyAttendRatio');
-  if (!cashEl || !taskEl || !attendEl) return;
-
-  const today = new Date(getTodayDateStr() + 'T00:00:00');
-  const sevenDaysAgo = new Date(today);
-  sevenDaysAgo.setDate(today.getDate() - 6);
-
-  let weekIn = 0, weekOut = 0;
-  dataKeuangan.forEach(tx => {
-    if (tx.kategori === 'Transfer Keluar' || tx.kategori === 'Transfer Masuk') return;
-    const d = new Date(normalizeDateStr(tx.tanggal) + 'T00:00:00');
-    if (d >= sevenDaysAgo && d <= today) {
-      if (tx.jenis === 'Pemasukan') weekIn += Number(tx.nominal) || 0;
-      else weekOut += Number(tx.nominal) || 0;
-    }
-  });
-
-  const net = weekIn - weekOut;
-  cashEl.textContent = (net >= 0 ? '+' : '-') + formatRupiah(Math.abs(net));
-  cashEl.className = `text-xs font-black mt-0.5 ${net >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
-
-  const totalTgs = dataTugas.length;
-  const doneTgs = dataTugas.filter(t => t.status === 'Selesai').length;
-  taskEl.textContent = `${doneTgs}/${totalTgs} Selesai`;
-
-  let sumHadir = 0, sumTotal = 0;
-  dataJadwal.forEach(j => {
-    sumHadir += Number(j.hadir) || 0;
-    sumTotal += Number(j.total_pertemuan) || 16;
-  });
-  const attendPct = sumTotal > 0 ? Math.round((sumHadir / sumTotal) * 100) : 0;
-  attendEl.textContent = `${attendPct}% Hadir`;
-}
-
-// ==========================================
-// POMODORO FOCUS TIMER & CLOUD SCRATCHPAD
-// ==========================================
-let pomoSeconds = 25 * 60;
-let pomoInterval = null;
-
-function updatePomoDisplay() {
-  const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
-  const s = String(pomoSeconds % 60).padStart(2, '0');
-  const el = document.getElementById('pomoTimerDisplay');
-  if (el) el.textContent = `${m}:${s}`;
-}
-
-function startPomodoro() {
-  if (pomoInterval) return;
-  pomoInterval = setInterval(() => {
-    if (pomoSeconds > 0) {
-      pomoSeconds--;
-      updatePomoDisplay();
-    } else {
-      clearInterval(pomoInterval);
-      pomoInterval = null;
-      if (typeof confetti === 'function') confetti({ particleCount: 80, spread: 70 });
-      showToast('🎉 Sesi Fokus 25 Menit Selesai! Waktunya istirahat.');
-    }
-  }, 1000);
-  showToast('Timer Fokus dimulai!');
-}
-
-function pausePomodoro() {
-  clearInterval(pomoInterval);
-  pomoInterval = null;
-}
-
-function resetPomodoro() {
-  pausePomodoro();
-  pomoSeconds = 25 * 60;
-  updatePomoDisplay();
-}
-
-function loadCatatanFokus() {
-  const box = document.getElementById('focusNotesInput');
-  if (box) box.value = focusNoteMeta.isi || '';
-}
-
-function simpanCatatanFokus() {
-  const box = document.getElementById('focusNotesInput');
-  if (!box) return;
-  focusNoteMeta.isi = box.value;
-  focusNoteMeta.updatedAt = new Date().toISOString();
-  focusNoteMeta.isSynced = false;
-  localStorage.setItem('ezar_focus_meta', JSON.stringify(focusNoteMeta));
-  localStorage.setItem('ezar_focus_notes', box.value);
-  updateSyncBadge();
-}
-
-function salinCatatanFokus() {
-  const box = document.getElementById('focusNotesInput');
-  if (!box || !box.value.trim()) {
-    showToast('Catatan masih kosong.');
-    return;
-  }
-  navigator.clipboard.writeText(box.value);
-  showToast('Catatan berhasil disalin ke clipboard!');
-}
-
-function hapusCatatanFokus() {
-  const box = document.getElementById('focusNotesInput');
-  if (!box || !box.value.trim()) return;
-  if (!confirm('Bersihkan seluruh isi catatan cepat ini?')) return;
-  box.value = '';
-  simpanCatatanFokus();
-  showToast('Catatan dibersihkan.');
-}
-
-// ==========================================
-// ONLINE / OFFLINE & MASTER RENDER
-// ==========================================
 function updateOnlineStatus() {
   const dot = document.getElementById('onlineDot');
-  const label = document.getElementById('onlineLabel');
-  if (dot && label) {
-    if (navigator.onLine) {
-      dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-      label.textContent = 'Online';
-    } else {
-      dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-      label.textContent = 'Offline';
-    }
+  const lbl = document.getElementById('onlineLabel');
+  if (!dot || !lbl) return;
+  if (navigator.onLine) {
+    dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+    lbl.textContent = 'Online';
+  } else {
+    dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+    lbl.textContent = 'Offline';
   }
-  updateSyncBadge();
 }
 
-window.addEventListener('online', updateOnlineStatus);
-window.addEventListener('offline', updateOnlineStatus);
+// ==========================================
+// KEAMANAN: PIN LOCK & PREFERENSI PRIVASI
+// ==========================================
+let pinBuffer = '';
+
+function initSecurityLock() {
+  const savedPin = localStorage.getItem('ezar_app_pin') || '';
+  const unlocked = sessionStorage.getItem('ezar_pin_unlocked') === '1';
+  const lockScreen = document.getElementById('pinLockScreen');
+  if (!lockScreen) return;
+
+  if (savedPin && !unlocked) {
+    pinBuffer = '';
+    updatePinDots();
+    lockScreen.classList.remove('hidden');
+  } else {
+    lockScreen.classList.add('hidden');
+  }
+}
+
+function pressPinKey(digit) {
+  const savedPin = localStorage.getItem('ezar_app_pin') || '';
+  if (!savedPin) return;
+  if (pinBuffer.length >= savedPin.length) return;
+
+  pinBuffer += String(digit);
+  updatePinDots();
+
+  if (pinBuffer.length === savedPin.length) {
+    if (pinBuffer === savedPin) {
+      sessionStorage.setItem('ezar_pin_unlocked', '1');
+      document.getElementById('pinLockScreen').classList.add('hidden');
+      showToast('Kunci dibuka!');
+    } else {
+      const errEl = document.getElementById('pinErrorMsg');
+      if (errEl) errEl.classList.remove('hidden');
+      setTimeout(() => {
+        pinBuffer = '';
+        updatePinDots();
+        if (errEl) errEl.classList.add('hidden');
+      }, 650);
+    }
+  }
+}
+
+function backspacePinKey() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  updatePinDots();
+}
+
+function updatePinDots() {
+  const savedPin = localStorage.getItem('ezar_app_pin') || '0000';
+  const dotsWrap = document.getElementById('pinDotsContainer');
+  if (!dotsWrap) return;
+  let html = '';
+  for (let i = 0; i < savedPin.length; i++) {
+    const filled = i < pinBuffer.length;
+    html += `<span class="w-3.5 h-3.5 rounded-full transition-all ${filled ? 'bg-indigo-500 scale-110 shadow-md shadow-indigo-500/40' : 'bg-slate-300 dark:bg-slate-700'}"></span>`;
+  }
+  dotsWrap.innerHTML = html;
+}
+
+function simpanPengaturanPin(e) {
+  e.preventDefault();
+  const val = (document.getElementById('inputSetPin').value || '').replace(/\D/g, '');
+  if (!val) {
+    localStorage.removeItem('ezar_app_pin');
+    sessionStorage.removeItem('ezar_pin_unlocked');
+    showToast('Kunci PIN dinonaktifkan.');
+    updateSecuritySettingsUI();
+    return;
+  }
+  if (val.length < 4 || val.length > 6) {
+    showToast('PIN harus 4 sampai 6 digit angka.');
+    return;
+  }
+  localStorage.setItem('ezar_app_pin', val);
+  sessionStorage.setItem('ezar_pin_unlocked', '1');
+  document.getElementById('inputSetPin').value = '';
+  updateSecuritySettingsUI();
+  showToast(`Kunci PIN (${val.length} digit) berhasil diaktifkan!`);
+}
+
+function toggleAutoHideSaldoPref(checked) {
+  localStorage.setItem('ezar_auto_hide_default', checked ? '1' : '0');
+  if (checked) {
+    isSaldoHidden = true;
+    localStorage.setItem('ezar_hide_saldo', 'true');
+  }
+  renderKeuangan();
+  showToast(checked ? 'Saldo otomatis disembunyikan saat buka app.' : 'Auto-hide saldo dimatikan.');
+}
+
+function toggleAutoSyncPref(checked) {
+  autoSyncEnabled = checked;
+  localStorage.setItem('ezar_auto_sync', checked ? 'true' : 'false');
+  showToast(checked ? 'Auto-Sync cerdas aktif.' : 'Auto-Sync dimatikan (Sync manual).');
+}
+
+function updateSecuritySettingsUI() {
+  const savedPin = localStorage.getItem('ezar_app_pin') || '';
+  const statusEl = document.getElementById('pinStatusBadge');
+  if (statusEl) {
+    statusEl.textContent = savedPin ? `AKTIF (${savedPin.length} Digit)` : 'NONAKTIF';
+    statusEl.className = savedPin
+      ? 'text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600'
+      : 'text-[10px] font-black px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-500';
+  }
+  const chkHide = document.getElementById('chkAutoHideSaldo');
+  if (chkHide) chkHide.checked = localStorage.getItem('ezar_auto_hide_default') === '1';
+
+  const chkSync = document.getElementById('chkAutoSync');
+  if (chkSync) chkSync.checked = autoSyncEnabled;
+}
 
 function renderAll() {
   renderKeuangan();
@@ -305,15 +258,40 @@ function renderAll() {
   renderRutinitas();
   renderWeeklyReview();
   updateSyncBadge();
+  updatePomoStatsUI();
   refreshIconsSafe();
 }
 
-applyUserProfile();
-loadCatatanFokus();
-updateOnlineStatus();
-renderAll();
+document.addEventListener('DOMContentLoaded', () => {
+  if (localStorage.getItem('ezar_dark_mode') === '1') {
+    document.documentElement.classList.add('dark');
+  }
+  if (localStorage.getItem('ezar_auto_hide_default') === '1') {
+    isSaldoHidden = true;
+    localStorage.setItem('ezar_hide_saldo', 'true');
+  }
 
-window.addEventListener('DOMContentLoaded', refreshIconsSafe);
-window.addEventListener('load', refreshIconsSafe);
-setTimeout(refreshIconsSafe, 400);
-setTimeout(refreshIconsSafe, 1200);
+  const tzSelect = document.getElementById('selectTimezonePref');
+  if (tzSelect) tzSelect.value = localStorage.getItem('ezar_tz_pref') || 'auto';
+
+  const lastSync = localStorage.getItem('ezar_last_sync');
+  const lastSyncEl = document.getElementById('lastSyncTime');
+  if (lastSync && lastSyncEl) lastSyncEl.textContent = `Sync: ${lastSync}`;
+
+  const notesBox = document.getElementById('focusNotesInput');
+  if (notesBox) notesBox.value = focusNoteMeta.isi || '';
+
+  initSecurityLock();
+  updateSecuritySettingsUI();
+  applyUserProfile();
+  updateHeaderClock();
+  setHariJadwal(selectedHariJadwal);
+  updateOnlineStatus();
+  renderAll();
+});
+
+window.addEventListener('online', () => {
+  updateOnlineStatus();
+  if (autoSyncEnabled && getPendingSyncCount() > 0) syncAllData(true);
+});
+window.addEventListener('offline', updateOnlineStatus);

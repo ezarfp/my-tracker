@@ -1,32 +1,30 @@
-let dataKeuangan = JSON.parse(localStorage.getItem('ezar_keuangan')) || [];
-let dataTugas = JSON.parse(localStorage.getItem('ezar_tugas')) || [];
-let dataJadwal = JSON.parse(localStorage.getItem('ezar_jadwal')) || [];
-let dataNilai = JSON.parse(localStorage.getItem('ezar_nilai')) || [];
-let dataRutinitas = JSON.parse(localStorage.getItem('ezar_rutinitas')) || [];
-let dataUjian = JSON.parse(localStorage.getItem('ezar_ujian')) || [];
-let dataPiutang = JSON.parse(localStorage.getItem('ezar_piutang')) || [];
-let dataTagihan = JSON.parse(localStorage.getItem('ezar_tagihan')) || [];
+let dataKeuangan = JSON.parse(localStorage.getItem('ezar_keuangan') || '[]');
+let dataJadwal = JSON.parse(localStorage.getItem('ezar_jadwal') || '[]');
+let dataTugas = JSON.parse(localStorage.getItem('ezar_tugas') || '[]');
+let dataUjian = JSON.parse(localStorage.getItem('ezar_ujian') || '[]');
+let dataNilai = JSON.parse(localStorage.getItem('ezar_nilai') || '[]');
+let dataRutinitas = JSON.parse(localStorage.getItem('ezar_rutinitas') || '[]');
+let dataTagihan = JSON.parse(localStorage.getItem('ezar_tagihan') || '[]');
+let dataPiutang = JSON.parse(localStorage.getItem('ezar_piutang') || '[]');
+let dataGoals = JSON.parse(localStorage.getItem('ezar_goals_v9') || '[]');
 
-let deletedKeuangan = JSON.parse(localStorage.getItem('ezar_del_keuangan')) || [];
-let deletedTugas = JSON.parse(localStorage.getItem('ezar_del_tugas')) || [];
-let deletedJadwal = JSON.parse(localStorage.getItem('ezar_del_jadwal')) || [];
-let deletedNilai = JSON.parse(localStorage.getItem('ezar_del_nilai')) || [];
-let deletedRutinitas = JSON.parse(localStorage.getItem('ezar_del_rutinitas')) || [];
-let deletedUjian = JSON.parse(localStorage.getItem('ezar_del_ujian')) || [];
-let deletedPiutang = JSON.parse(localStorage.getItem('ezar_del_piutang')) || [];
-let deletedTagihan = JSON.parse(localStorage.getItem('ezar_del_tagihan')) || [];
+if (dataGoals.length === 0) {
+  const legacyGoal = JSON.parse(localStorage.getItem('ezar_goal_v7') || 'null');
+  dataGoals = legacyGoal
+    ? [{ id: 'goal_1', nama: legacyGoal.nama || 'Dana Darurat', target: Number(legacyGoal.target) || 2000000, terkumpul: 0 }]
+    : [{ id: 'goal_1', nama: 'Dana Darurat', target: 2000000, terkumpul: 0 }];
+  localStorage.setItem('ezar_goals_v9', JSON.stringify(dataGoals));
+}
 
-let hideSaldo = localStorage.getItem('ezar_hide_saldo') === 'true';
+let focusNoteMeta = JSON.parse(localStorage.getItem('ezar_focus_meta') || 'null') || {
+  id: 'note_main',
+  isi: localStorage.getItem('ezar_focus_notes') || '',
+  updatedAt: '',
+  isSynced: true
+};
+
 let budgetBulanan = Number(localStorage.getItem('ezar_budget_bulanan')) || 2000000;
-let namaTabungan = localStorage.getItem('ezar_goal_nama') || 'Dana Darurat';
-let targetTabungan = Number(localStorage.getItem('ezar_goal_target')) || 2000000;
-
-let filterTipeKeu = 'ALL';
-let filterAkunKeu = 'ALL';
-let activeHariJadwal = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date().getDay()];
-if (activeHariJadwal === 'Minggu') activeHariJadwal = 'Senin';
-
-let userProfile = JSON.parse(localStorage.getItem('ezar_profile_v7')) || {
+let userProfile = JSON.parse(localStorage.getItem('ezar_profile_v7') || 'null') || {
   nama: 'Ezar Faad Pratama',
   universitas: 'Telkom University Purwokerto',
   jurusan: 'S1 Teknik Informatika',
@@ -34,134 +32,145 @@ let userProfile = JSON.parse(localStorage.getItem('ezar_profile_v7')) || {
   foto: ''
 };
 
-let focusNoteMeta = JSON.parse(localStorage.getItem('ezar_focus_meta')) || {
-  id: 'note-main',
-  isi: localStorage.getItem('ezar_focus_notes') || '',
-  updatedAt: new Date().toISOString(),
-  isSynced: true
-};
+let autoSyncEnabled = localStorage.getItem('ezar_auto_sync') !== 'false';
+let _autoSyncTimer = null;
 
 function sanitizeAllData() {
-  dataKeuangan.forEach(k => { k.tanggal = normalizeDateStr(k.tanggal); });
-  dataTugas.forEach(t => { t.deadline = normalizeDateStr(t.deadline); });
-  dataJadwal.forEach(j => {
-    j.jam_mulai = normalizeTimeStr(j.jam_mulai);
-    j.jam_selesai = normalizeTimeStr(j.jam_selesai);
+  dataKeuangan.forEach(item => {
+    item.tanggal = normalizeDateStr(item.tanggal);
+    item.nominal = Number(item.nominal) || 0;
+    if (!item.goal_id) item.goal_id = 'goal_1';
   });
-  dataRutinitas.forEach(r => {
-    r.terakhir_selesai = normalizeDateStr(r.terakhir_selesai);
-    r.jadwal_berikutnya = normalizeDateStr(r.jadwal_berikutnya);
+  dataJadwal.forEach(item => {
+    item.mulai = normalizeTimeStr(item.mulai);
+    item.selesai = normalizeTimeStr(item.selesai);
+    item.hadir = Number(item.hadir) || 0;
+    item.total_pertemuan = Number(item.total_pertemuan) || 16;
   });
-  dataUjian.forEach(u => {
-    u.tanggal = normalizeDateStr(u.tanggal);
-    u.jam = normalizeTimeStr(u.jam);
+  dataTugas.forEach(item => {
+    item.deadline = normalizeDateStr(item.deadline);
   });
-  dataPiutang.forEach(p => { p.tanggal = normalizeDateStr(p.tanggal); });
-  dataTagihan.forEach(tg => { tg.jatuh_tempo = normalizeDateStr(tg.jatuh_tempo); });
+  dataUjian.forEach(item => {
+    item.tanggal = normalizeDateStr(item.tanggal);
+    item.jam = normalizeTimeStr(item.jam);
+  });
+  dataNilai.forEach(item => {
+    item.semester = Number(item.semester) || 1;
+    item.sks = Number(item.sks) || 0;
+    item.bobot_tugas = Number(item.bobot_tugas) || 30;
+    item.bobot_uts = Number(item.bobot_uts) || 35;
+    item.bobot_uas = Number(item.bobot_uas) || 35;
+    item.nilai_tugas = Number(item.nilai_tugas) || 0;
+    item.nilai_uts = Number(item.nilai_uts) || 0;
+    item.nilai_uas = Number(item.nilai_uas) || 0;
+  });
+  dataRutinitas.forEach(item => {
+    item.mulai = normalizeDateStr(item.mulai);
+    item.siklus = Number(item.siklus) || 7;
+    item.streak = Number(item.streak) || 0;
+  });
+  dataTagihan.forEach(item => {
+    item.jatuh_tempo = normalizeDateStr(item.jatuh_tempo);
+    item.nominal = Number(item.nominal) || 0;
+    item.siklus = Number(item.siklus) || 30;
+  });
+  dataGoals.forEach(item => {
+    item.target = Number(item.target) || 1000000;
+    item.terkumpul = Number(item.terkumpul) || 0;
+  });
 }
 
 sanitizeAllData();
 
-function saveLocal() {
-  sanitizeAllData();
+function saveLocal(triggerAuto = true) {
   localStorage.setItem('ezar_keuangan', JSON.stringify(dataKeuangan));
-  localStorage.setItem('ezar_tugas', JSON.stringify(dataTugas));
   localStorage.setItem('ezar_jadwal', JSON.stringify(dataJadwal));
+  localStorage.setItem('ezar_tugas', JSON.stringify(dataTugas));
+  localStorage.setItem('ezar_ujian', JSON.stringify(dataUjian));
   localStorage.setItem('ezar_nilai', JSON.stringify(dataNilai));
   localStorage.setItem('ezar_rutinitas', JSON.stringify(dataRutinitas));
-  localStorage.setItem('ezar_ujian', JSON.stringify(dataUjian));
-  localStorage.setItem('ezar_piutang', JSON.stringify(dataPiutang));
   localStorage.setItem('ezar_tagihan', JSON.stringify(dataTagihan));
-
-  localStorage.setItem('ezar_del_keuangan', JSON.stringify(deletedKeuangan));
-  localStorage.setItem('ezar_del_tugas', JSON.stringify(deletedTugas));
-  localStorage.setItem('ezar_del_jadwal', JSON.stringify(deletedJadwal));
-  localStorage.setItem('ezar_del_nilai', JSON.stringify(deletedNilai));
-  localStorage.setItem('ezar_del_rutinitas', JSON.stringify(deletedRutinitas));
-  localStorage.setItem('ezar_del_ujian', JSON.stringify(deletedUjian));
-  localStorage.setItem('ezar_del_piutang', JSON.stringify(deletedPiutang));
-  localStorage.setItem('ezar_del_tagihan', JSON.stringify(deletedTagihan));
-
+  localStorage.setItem('ezar_piutang', JSON.stringify(dataPiutang));
+  localStorage.setItem('ezar_goals_v9', JSON.stringify(dataGoals));
   localStorage.setItem('ezar_focus_meta', JSON.stringify(focusNoteMeta));
-  localStorage.setItem('ezar_focus_notes', focusNoteMeta.isi || '');
-
   updateSyncBadge();
-  renderAll();
+
+  if (triggerAuto && autoSyncEnabled && navigator.onLine && getPendingSyncCount() > 0) {
+    clearTimeout(_autoSyncTimer);
+    _autoSyncTimer = setTimeout(() => {
+      syncAllData(true);
+    }, 3500);
+  }
 }
 
-function getUnsyncedCount() {
-  const noteUnsynced = focusNoteMeta && focusNoteMeta.isSynced === false ? 1 : 0;
-  return (
-    dataKeuangan.filter(i => !i.isSynced).length +
-    dataTugas.filter(i => !i.isSynced).length +
-    dataJadwal.filter(i => !i.isSynced).length +
-    dataNilai.filter(i => !i.isSynced).length +
-    dataRutinitas.filter(i => !i.isSynced).length +
-    dataUjian.filter(i => !i.isSynced).length +
-    dataPiutang.filter(i => !i.isSynced).length +
-    dataTagihan.filter(i => !i.isSynced).length +
-    deletedKeuangan.length + deletedTugas.length + deletedJadwal.length +
-    deletedNilai.length + deletedRutinitas.length + deletedUjian.length +
-    deletedPiutang.length + deletedTagihan.length + noteUnsynced
-  );
+function getPendingSyncCount() {
+  let count = 0;
+  [dataKeuangan, dataJadwal, dataTugas, dataUjian, dataNilai, dataRutinitas, dataTagihan, dataGoals].forEach(arr => {
+    arr.forEach(item => { if (!item.isSynced) count++; });
+  });
+  if (!focusNoteMeta.isSynced && focusNoteMeta.isi) count++;
+  return count;
 }
 
 function updateSyncBadge() {
-  const count = getUnsyncedCount();
+  const count = getPendingSyncCount();
   const badge = document.getElementById('syncCountBadge');
   const status = document.getElementById('syncStatusText');
   if (badge) badge.textContent = count;
   if (status) {
-    status.textContent = !navigator.onLine ? 'Mode Offline' : count > 0 ? `${count} belum sync` : 'Tersinkron';
+    status.textContent = count > 0 ? `${count} belum sync` : 'Tersinkron';
   }
 }
 
-async function syncAllData() {
+async function syncAllData(isSilent = false) {
   if (!navigator.onLine) {
-    showToast('Sedang offline. Data aman di memori HP!');
+    if (!isSilent) showToast('Sedang offline. Data tersimpan aman di HP.');
     return;
   }
   const btn = document.getElementById('btnSync');
-  if (btn) btn.classList.add('opacity-70', 'pointer-events-none');
+  if (btn && !isSilent) btn.classList.add('opacity-70', 'pointer-events-none');
+
+  const statusEl = document.getElementById('syncStatusText');
+  if (statusEl && isSilent) statusEl.textContent = 'Auto-sync...';
 
   const payload = {
-    keuangan: dataKeuangan.filter(i => !i.isSynced),
-    tugas: dataTugas.filter(i => !i.isSynced),
-    jadwal: dataJadwal.filter(i => !i.isSynced),
-    nilai: dataNilai.filter(i => !i.isSynced),
-    rutinitas: dataRutinitas.filter(i => !i.isSynced),
-    ujian: dataUjian.filter(i => !i.isSynced),
-    piutang: dataPiutang.filter(i => !i.isSynced),
-    tagihan: dataTagihan.filter(i => !i.isSynced),
-    catatan: focusNoteMeta.isSynced === false ? [{ id: 'note-main', isi: focusNoteMeta.isi, updatedAt: focusNoteMeta.updatedAt }] : [],
-    deletedKeuangan, deletedTugas, deletedJadwal, deletedNilai, deletedRutinitas, deletedUjian, deletedPiutang, deletedTagihan
+    keuangan: dataKeuangan,
+    jadwal: dataJadwal,
+    tugas: dataTugas,
+    ujian: dataUjian,
+    nilai: dataNilai,
+    rutinitas: dataRutinitas,
+    tagihan: dataTagihan,
+    goals: dataGoals,
+    catatan: focusNoteMeta.isi ? [{
+      id: focusNoteMeta.id || 'note_main',
+      isi: focusNoteMeta.isi,
+      updated_at: focusNoteMeta.updatedAt || new Date().toISOString()
+    }] : []
   };
 
   try {
-    const res = await fetch(GOOGLE_SCRIPT_URL, {
+    await fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
     });
-    const json = await res.json();
-    if (json.status === 'success') {
-      [dataKeuangan, dataTugas, dataJadwal, dataNilai, dataRutinitas, dataUjian, dataPiutang, dataTagihan].forEach(arr => {
-        arr.forEach(item => item.isSynced = true);
-      });
-      focusNoteMeta.isSynced = true;
-      deletedKeuangan = []; deletedTugas = []; deletedJadwal = []; deletedNilai = [];
-      deletedRutinitas = []; deletedUjian = []; deletedPiutang = []; deletedTagihan = [];
 
-      const { label } = getActiveTimezoneConfig();
-      const nowStr = `${getCurrentTimeStr()} ${label}`;
-      localStorage.setItem('ezar_last_sync', nowStr);
-      const lastSyncEl = document.getElementById('lastSyncTime');
-      if (lastSyncEl) lastSyncEl.textContent = `Sync: ${nowStr}`;
+    [dataKeuangan, dataJadwal, dataTugas, dataUjian, dataNilai, dataRutinitas, dataTagihan, dataGoals].forEach(arr => {
+      arr.forEach(item => { item.isSynced = true; });
+    });
+    focusNoteMeta.isSynced = true;
 
-      saveLocal();
-      showToast('☁️ Semua data & catatan berhasil tersinkron!');
-    }
+    const nowStr = `${getCurrentTimeStr()} ${getActiveTimezoneConfig().label}`;
+    localStorage.setItem('ezar_last_sync', nowStr);
+    const lastSyncEl = document.getElementById('lastSyncTime');
+    if (lastSyncEl) lastSyncEl.textContent = `Sync: ${nowStr}`;
+
+    saveLocal(false);
+    if (!isSilent) showToast('Semua data v9.0 berhasil disinkronkan ke Google Sheets!');
   } catch (err) {
-    showToast('Gagal sync ke server. Coba lagi nanti.');
+    if (!isSilent) showToast('Gagal sinkronisasi. Periksa koneksi internet.');
   } finally {
     if (btn) btn.classList.remove('opacity-70', 'pointer-events-none');
   }
@@ -169,51 +178,71 @@ async function syncAllData() {
 
 async function pullFromCloud() {
   if (!navigator.onLine) {
-    showToast('Butuh koneksi internet untuk menarik data.');
+    showToast('Butuh koneksi internet untuk menarik data dari Cloud.');
     return;
   }
-  showToast('Menarik data terbaru dari Google Sheets...');
+  showToast('Menarik seluruh data dari Google Sheets...');
   try {
     const res = await fetch(GOOGLE_SCRIPT_URL);
     const json = await res.json();
     if (json.status === 'success' && json.data) {
       const d = json.data;
-      if (d.keuangan) dataKeuangan = d.keuangan.map(i => ({ ...i, tanggal: normalizeDateStr(i.tanggal), isSynced: true }));
-      if (d.tugas) dataTugas = d.tugas.map(i => ({ ...i, deadline: normalizeDateStr(i.deadline), isSynced: true }));
-      if (d.jadwal) dataJadwal = d.jadwal.map(i => ({ ...i, jam_mulai: normalizeTimeStr(i.jam_mulai), jam_selesai: normalizeTimeStr(i.jam_selesai), isSynced: true }));
-      if (d.nilai) dataNilai = d.nilai.map(i => ({ ...i, isSynced: true }));
-      if (d.rutinitas) dataRutinitas = d.rutinitas.map(i => ({ ...i, terakhir_selesai: normalizeDateStr(i.terakhir_selesai), jadwal_berikutnya: normalizeDateStr(i.jadwal_berikutnya), isSynced: true }));
-      if (d.ujian) dataUjian = d.ujian.map(i => ({ ...i, tanggal: normalizeDateStr(i.tanggal), jam: normalizeTimeStr(i.jam), isSynced: true }));
-      if (d.piutang) dataPiutang = d.piutang.map(i => ({ ...i, tanggal: normalizeDateStr(i.tanggal), isSynced: true }));
-      if (d.tagihan) dataTagihan = d.tagihan.map(i => ({ ...i, jatuh_tempo: normalizeDateStr(i.jatuh_tempo), isSynced: true }));
-      if (d.catatan && d.catatan.length > 0) {
-        const mainNote = d.catatan.find(c => c.id === 'note-main') || d.catatan[0];
-        focusNoteMeta = { id: 'note-main', isi: mainNote.isi || '', updatedAt: mainNote.updatedAt || new Date().toISOString(), isSynced: true };
+      if (Array.isArray(d.keuangan)) dataKeuangan = d.keuangan.map(x => ({ ...x, isSynced: true }));
+      if (Array.isArray(d.jadwal)) dataJadwal = d.jadwal.map(x => ({ ...x, isSynced: true }));
+      if (Array.isArray(d.tugas)) dataTugas = d.tugas.map(x => ({ ...x, isSynced: true }));
+      if (Array.isArray(d.ujian)) dataUjian = d.ujian.map(x => ({ ...x, isSynced: true }));
+      if (Array.isArray(d.nilai)) dataNilai = d.nilai.map(x => ({ ...x, isSynced: true }));
+      if (Array.isArray(d.rutinitas)) dataRutinitas = d.rutinitas.map(x => ({ ...x, isSynced: true }));
+      if (Array.isArray(d.tagihan)) dataTagihan = d.tagihan.map(x => ({ ...x, isSynced: true }));
+      if (Array.isArray(d.goals) && d.goals.length > 0) {
+        dataGoals = d.goals.map(x => ({ ...x, isSynced: true }));
+      }
+      if (Array.isArray(d.catatan) && d.catatan.length > 0) {
+        focusNoteMeta = {
+          id: d.catatan[0].id || 'note_main',
+          isi: d.catatan[0].isi || '',
+          updatedAt: d.catatan[0].updated_at || '',
+          isSynced: true
+        };
         const box = document.getElementById('focusNotesInput');
         if (box) box.value = focusNoteMeta.isi;
       }
 
-      saveLocal();
-      showToast('✅ Data berhasil dipulihkan dari Cloud!');
+      sanitizeAllData();
+      saveLocal(false);
+      renderAll();
+      showToast('Data Cloud berhasil dipulihkan ke aplikasi!');
+    } else {
+      showToast('Respons server tidak valid.');
     }
   } catch (err) {
-    showToast('Gagal menarik data dari Google Sheets.');
+    showToast('Gagal menarik data. Pastikan deployment Apps Script terbaru aktif.');
   }
 }
 
 function exportBackupJSON() {
   const backup = {
-    version: '8.0',
+    version: 'v9.0',
     exportedAt: new Date().toISOString(),
-    userProfile, budgetBulanan, namaTabungan, targetTabungan, focusNoteMeta,
-    dataKeuangan, dataTugas, dataJadwal, dataNilai, dataRutinitas, dataUjian, dataPiutang, dataTagihan
+    profile: userProfile,
+    budgetBulanan,
+    goals: dataGoals,
+    keuangan: dataKeuangan,
+    jadwal: dataJadwal,
+    tugas: dataTugas,
+    ujian: dataUjian,
+    nilai: dataNilai,
+    rutinitas: dataRutinitas,
+    tagihan: dataTagihan,
+    piutang: dataPiutang,
+    catatan: focusNoteMeta
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `EzarTracker_v8_Backup_${getTodayDateStr()}.json`;
+  a.download = `EzarTracker_Backup_${getTodayDateStr()}.json`;
   a.click();
-  showToast('File Backup JSON v8.0 diunduh!');
+  showToast('File Backup JSON v9.0 diunduh!');
 }
 
 function importBackupJSON(e) {
@@ -222,29 +251,32 @@ function importBackupJSON(e) {
   const reader = new FileReader();
   reader.onload = function (ev) {
     try {
-      const parsed = JSON.parse(ev.target.result);
-      if (parsed.dataKeuangan) dataKeuangan = parsed.dataKeuangan.map(i => ({ ...i, isSynced: false }));
-      if (parsed.dataTugas) dataTugas = parsed.dataTugas.map(i => ({ ...i, isSynced: false }));
-      if (parsed.dataJadwal) dataJadwal = parsed.dataJadwal.map(i => ({ ...i, isSynced: false }));
-      if (parsed.dataNilai) dataNilai = parsed.dataNilai.map(i => ({ ...i, isSynced: false }));
-      if (parsed.dataRutinitas) dataRutinitas = parsed.dataRutinitas.map(i => ({ ...i, isSynced: false }));
-      if (parsed.dataUjian) dataUjian = parsed.dataUjian.map(i => ({ ...i, isSynced: false }));
-      if (parsed.dataPiutang) dataPiutang = parsed.dataPiutang.map(i => ({ ...i, isSynced: false }));
-      if (parsed.dataTagihan) dataTagihan = parsed.dataTagihan.map(i => ({ ...i, isSynced: false }));
-      if (parsed.focusNoteMeta) {
-        focusNoteMeta = { ...parsed.focusNoteMeta, isSynced: false };
-        const box = document.getElementById('focusNotesInput');
-        if (box) box.value = focusNoteMeta.isi || '';
+      const data = JSON.parse(ev.target.result);
+      if (data.keuangan) dataKeuangan = data.keuangan.map(x => ({ ...x, isSynced: false }));
+      if (data.jadwal) dataJadwal = data.jadwal.map(x => ({ ...x, isSynced: false }));
+      if (data.tugas) dataTugas = data.tugas.map(x => ({ ...x, isSynced: false }));
+      if (data.ujian) dataUjian = data.ujian.map(x => ({ ...x, isSynced: false }));
+      if (data.nilai) dataNilai = data.nilai.map(x => ({ ...x, isSynced: false }));
+      if (data.rutinitas) dataRutinitas = data.rutinitas.map(x => ({ ...x, isSynced: false }));
+      if (data.tagihan) dataTagihan = data.tagihan.map(x => ({ ...x, isSynced: false }));
+      if (data.piutang) dataPiutang = data.piutang;
+      if (data.goals && data.goals.length > 0) dataGoals = data.goals.map(x => ({ ...x, isSynced: false }));
+      if (data.catatan) focusNoteMeta = { ...data.catatan, isSynced: false };
+      if (data.budgetBulanan) {
+        budgetBulanan = Number(data.budgetBulanan);
+        localStorage.setItem('ezar_budget_bulanan', budgetBulanan);
       }
-      if (parsed.userProfile) {
-        userProfile = parsed.userProfile;
+      if (data.profile) {
+        userProfile = data.profile;
         localStorage.setItem('ezar_profile_v7', JSON.stringify(userProfile));
-        applyUserProfile();
       }
+      sanitizeAllData();
       saveLocal();
-      showToast('Restore JSON berhasil! Tekan Sync untuk simpan ke Cloud.');
+      applyUserProfile();
+      renderAll();
+      showToast('Restore JSON berhasil! Tekan Sync untuk upload ke Cloud.');
     } catch (err) {
-      showToast('File JSON tidak valid.');
+      showToast('Format file JSON tidak valid.');
     }
   };
   reader.readAsText(file);

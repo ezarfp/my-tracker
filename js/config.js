@@ -68,3 +68,22 @@ function formatDisplayDate(dateStr) {
   const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return `${Number(d)} ${bulan[Number(m) - 1] || m} ${y}`;
 }
+
+// Auto-Format Pemisah Titik Ribuan (contoh: 25000 -> 25.000)
+function formatRibuanStr(num) {
+  const digits = String(num || '').replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function formatRibuanInput(el) {
+  if (!el) return;
+  const digits = el.value.replace(/\D/g, '');
+  el.value = digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+}
+
+function parseRibuan(val) {
+  if (typeof val === 'number') return val;
+  const digits = String(val || '').replace(/\D/g, '');
+  return digits ? parseInt(digits, 10) : 0;
+}

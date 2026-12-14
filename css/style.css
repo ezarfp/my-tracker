@@ -1,23 +1,66 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 body {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
-
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
 
-@keyframes slideUp {
+/* Liquid Glassmorphism Surfaces */
+.liquid-glass-nav {
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 12px 32px -6px rgba(15, 23, 42, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+}
+
+.dark .liquid-glass-nav {
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 14px 36px -6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+.liquid-glass-header {
+  background: rgba(241, 245, 249, 0.72);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.dark .liquid-glass-header {
+  background: rgba(2, 6, 23, 0.72);
+}
+
+.liquid-glass-sheet {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.18);
+  animation: sheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .liquid-glass-sheet {
+  background: rgba(15, 23, 42, 0.88);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
+}
+
+@keyframes sheetSlideUp {
   from {
-    transform: translateY(100%);
-    opacity: 0;
+    transform: translateY(24px);
+    opacity: 0.6;
   }
   to {
     transform: translateY(0);
@@ -25,6 +68,10 @@ body {
   }
 }
 
-.modal-sheet {
-  animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+.nav-glass-active {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.92), rgba(109, 40, 217, 0.92));
+  color: #ffffff;
+  box-shadow:
+    0 6px 16px -3px rgba(79, 70, 229, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.4);
 }

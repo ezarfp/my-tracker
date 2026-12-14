@@ -1,20 +1,63 @@
+let isSaldoHidden = localStorage.getItem('ezar_hide_saldo') === 'true';
+let filterJenisKeu = 'ALL';
+let filterAkunKeu = 'ALL';
+let filterPeriodeKeu = 'ALL';
+let searchKeywordKeu = '';
 let chartBulananInstance = null;
 let chartKategoriInstance = null;
 
-function formatRupiah(angka) {
-  return 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
+function formatRupiah(num) {
+  if (isSaldoHidden) return 'Rp ••••••';
+  return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
 }
 
 function toggleHideSaldo() {
-  hideSaldo = !hideSaldo;
-  localStorage.setItem('ezar_hide_saldo', hideSaldo);
+  isSaldoHidden = !isSaldoHidden;
+  localStorage.setItem('ezar_hide_saldo', isSaldoHidden);
   renderKeuangan();
 }
 
-function setFilterKeu(tipe) {
-  filterTipeKeu = tipe;
+function hitungRingkasanSaldo() {
+  let tunai = 0, bank = 0, ewallet = 0, brankas = 0;
+  const goalMap = {};
+  dataGoals.forEach(g => { goalMap[g.id] = 0; });
+
+  dataKeuangan.forEach(tx => {
+    const nom = Number(tx.nominal) || 0;
+    if (tx.kategori === 'Tabungan') {
+      const gId = tx.goal_id && goalMap.hasOwnProperty(tx.goal_id) ? tx.goal_id : (dataGoals[0]?.id || 'goal_1');
+      if (tx.jenis === 'Pemasukan') {
+        brankas += nom;
+        goalMap[gId] = (goalMap[gId] || 0) + nom;
+      } else if (tx.jenis === 'Pengeluaran') {
+        brankas -= nom;
+        goalMap[gId] = (goalMap[gId] || 0) - nom;
+      }
+      return;
+    }
+
+    if (tx.jenis === 'Pemasukan') {
+      if (tx.akun === 'Tunai') tunai += nom;
+      else if (tx.akun === 'Bank') bank += nom;
+      else if (tx.akun === 'E-Wallet') ewallet += nom;
+    } else if (tx.jenis === 'Pengeluaran') {
+      if (tx.akun === 'Tunai') tunai -= nom;
+      else if (tx.akun === 'Bank') bank -= nom;
+      else if (tx.akun === 'E-Wallet') ewallet -= nom;
+    }
+  });
+
+  dataGoals.forEach(g => {
+    g.terkumpul = Math.max(0, goalMap[g.id] || 0);
+  });
+
+  return { tunai, bank, ewallet, brankas, total: tunai + bank + ewallet };
+}
+
+function setFilterKeu(jenis) {
+  filterJenisKeu = jenis;
   document.querySelectorAll('.filter-keu-btn').forEach(btn => {
-    const active = btn.dataset.filter === tipe;
+    const active = btn.dataset.filter === jenis;
     btn.className = active
       ? 'filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm'
       : 'filter-keu-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
@@ -22,577 +65,658 @@ function setFilterKeu(tipe) {
   renderKeuangan();
 }
 
-function setFilterAkun(akun) {
-  filterAkunKeu = akun;
+function setFilterAkun(val) {
+  filterAkunKeu = val;
   renderKeuangan();
 }
 
-function openTransaksiModal(jenis = 'Pengeluaran') {
-  document.getElementById('formTransaksi').reset();
+function setFilterPeriodeKeu(val) {
+  filterPeriodeKeu = val;
+  renderKeuangan();
+}
+
+function setSearchKeu(val) {
+  searchKeywordKeu = (val || '').toLowerCase().trim();
+  renderKeuangan();
+}
+
+function toggleGoalSelector() {
+  const kat = document.getElementById('txKategori')?.value;
+  const wrap = document.getElementById('wrapTxGoal');
+  if (!wrap) return;
+  if (kat === 'Tabungan') {
+    wrap.classList.remove('hidden');
+    const sel = document.getElementById('txGoalId');
+    if (sel) {
+      sel.innerHTML = dataGoals.map(g => `<option value="${g.id}">${g.nama}</option>`).join('');
+    }
+  } else {
+    wrap.classList.add('hidden');
+  }
+}
+
+function openTransaksiModal(defaultJenis = 'Pengeluaran') {
   document.getElementById('txEditId').value = '';
+  document.getElementById('txNominal').value = '';
+  document.getElementById('txCatatan').value = '';
   document.getElementById('txTanggal').value = getTodayDateStr();
-  setJenisTransaksi(jenis);
+  setJenisTransaksi(defaultJenis);
+  toggleGoalSelector();
   document.getElementById('modal-transaksi').classList.remove('hidden');
+  refreshIconsSafe();
 }
 
 function setJenisTransaksi(jenis) {
   document.getElementById('txJenis').value = jenis;
-  const tabs = ['Pengeluaran', 'Pemasukan', 'Transfer'];
-  tabs.forEach(t => {
-    const btn = document.getElementById('tabTx' + t);
-    if (!btn) return;
-    if (t === jenis) {
-      const color = t === 'Pengeluaran' ? 'border-rose-500 text-rose-500 bg-rose-500/10'
-        : t === 'Pemasukan' ? 'border-emerald-500 text-emerald-500 bg-emerald-500/10'
-        : 'border-indigo-500 text-indigo-500 bg-indigo-500/10';
-      btn.className = `flex-1 py-2.5 rounded-xl border-2 text-xs font-extrabold transition ${color}`;
+  const btns = {
+    Pengeluaran: document.getElementById('tabTxPengeluaran'),
+    Pemasukan: document.getElementById('tabTxPemasukan'),
+    Transfer: document.getElementById('tabTxTransfer')
+  };
+
+  Object.keys(btns).forEach(k => {
+    if (!btns[k]) return;
+    if (k === jenis) {
+      const color = k === 'Pengeluaran' ? 'border-rose-500 text-rose-500 bg-rose-500/10'
+        : k === 'Pemasukan' ? 'border-emerald-500 text-emerald-500 bg-emerald-500/10'
+          : 'border-indigo-500 text-indigo-500 bg-indigo-500/10';
+      btns[k].className = `flex-1 py-2.5 rounded-xl border-2 text-xs font-extrabold ${color}`;
     } else {
-      btn.className = 'flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 transition';
+      btns[k].className = 'flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500';
     }
   });
 
-  const wrapNormal = document.getElementById('wrapAkunNormal');
-  const wrapTransfer = document.getElementById('wrapAkunTransfer');
-  const inputNominal = document.getElementById('txNominal');
-  const inputCatatan = document.getElementById('txCatatan');
-
+  const normalWrap = document.getElementById('wrapAkunNormal');
+  const transWrap = document.getElementById('wrapAkunTransfer');
   if (jenis === 'Transfer') {
-    wrapNormal.classList.add('hidden');
-    wrapTransfer.classList.remove('hidden');
-    inputNominal.placeholder = 'Contoh: 50000 (tanpa titik)';
-    inputCatatan.placeholder = 'Contoh: Tarik tunai ATM / Setor ke Bank';
-  } else if (jenis === 'Pemasukan') {
-    wrapNormal.classList.remove('hidden');
-    wrapTransfer.classList.add('hidden');
-    document.getElementById('txKategori').value = 'Uang Saku / Pemasukan';
-    inputNominal.placeholder = 'Contoh: 250000 (tanpa titik)';
-    inputCatatan.placeholder = 'Contoh: Uang saku bulanan / Fee project';
+    normalWrap.classList.add('hidden');
+    transWrap.classList.remove('hidden');
+    document.getElementById('wrapTxGoal')?.classList.add('hidden');
   } else {
-    wrapNormal.classList.remove('hidden');
-    wrapTransfer.classList.add('hidden');
-    document.getElementById('txKategori').value = 'Makan & Minum';
-    inputNominal.placeholder = 'Contoh: 15000 (tanpa titik)';
-    inputCatatan.placeholder = 'Contoh: Makan siang ayam geprek / Bensin';
+    normalWrap.classList.remove('hidden');
+    transWrap.classList.add('hidden');
+    toggleGoalSelector();
   }
 }
 
 function simpanTransaksi(e) {
   e.preventDefault();
-  const editId = document.getElementById('txEditId').value;
   const jenis = document.getElementById('txJenis').value;
-  const nominal = Number(document.getElementById('txNominal').value);
-  const tanggal = normalizeDateStr(document.getElementById('txTanggal').value || getTodayDateStr());
+  const nominal = parseRibuan(document.getElementById('txNominal').value);
+  const tanggal = normalizeDateStr(document.getElementById('txTanggal').value);
   const catatan = document.getElementById('txCatatan').value.trim();
 
-  if (!nominal || nominal <= 0) {
-    showToast('Masukkan nominal yang valid!');
+  if (nominal <= 0) {
+    showToast('Nominal harus lebih dari 0.');
     return;
   }
 
-  if (editId) {
-    const idx = dataKeuangan.findIndex(k => k.id === editId);
-    if (idx !== -1) {
-      dataKeuangan[idx] = {
-        ...dataKeuangan[idx],
-        jenis,
-        nominal,
-        tanggal,
-        akun: document.getElementById('txAkun').value,
-        kategori: document.getElementById('txKategori').value,
-        catatan,
-        updatedAt: new Date().toISOString(),
-        isSynced: false
-      };
-    }
-    showToast('Transaksi diperbarui!');
-  } else if (jenis === 'Transfer') {
+  if (jenis === 'Transfer') {
     const dari = document.getElementById('txDariAkun').value;
     const ke = document.getElementById('txKeAkun').value;
     if (dari === ke) {
-      showToast('Akun asal dan tujuan tidak boleh sama!');
+      showToast('Akun asal dan tujuan tidak boleh sama.');
       return;
     }
     const baseId = Date.now();
-    const note = catatan || `Transfer ${dari} ke ${ke}`;
     dataKeuangan.unshift(
-      { id: `tx-${baseId}-out`, tanggal, jenis: 'Pengeluaran', kategori: 'Transfer Keluar', akun: dari, nominal, catatan: note, updatedAt: new Date().toISOString(), isSynced: false },
-      { id: `tx-${baseId}-in`, tanggal, jenis: 'Pemasukan', kategori: 'Transfer Masuk', akun: ke, nominal, catatan: note, updatedAt: new Date().toISOString(), isSynced: false }
+      {
+        id: 'tx_' + baseId + '_out',
+        tanggal,
+        jenis: 'Pengeluaran',
+        akun: dari,
+        kategori: 'Transfer Keluar',
+        nominal,
+        catatan: catatan || `Transfer ke ${ke}`,
+        goal_id: '',
+        isSynced: false
+      },
+      {
+        id: 'tx_' + (baseId + 1) + '_in',
+        tanggal,
+        jenis: 'Pemasukan',
+        akun: ke,
+        kategori: 'Transfer Masuk',
+        nominal,
+        catatan: catatan || `Transfer dari ${dari}`,
+        goal_id: '',
+        isSynced: false
+      }
     );
-    showToast(`Transfer ${formatRupiah(nominal)} (${dari} → ${ke}) berhasil!`);
   } else {
+    const akun = document.getElementById('txAkun').value;
+    const kategori = document.getElementById('txKategori').value;
+    const goalId = kategori === 'Tabungan' ? (document.getElementById('txGoalId')?.value || dataGoals[0]?.id || 'goal_1') : '';
     dataKeuangan.unshift({
-      id: 'tx-' + Date.now(),
+      id: 'tx_' + Date.now(),
       tanggal,
       jenis,
-      kategori: document.getElementById('txKategori').value,
-      akun: document.getElementById('txAkun').value,
+      akun,
+      kategori,
       nominal,
-      catatan,
-      updatedAt: new Date().toISOString(),
+      catatan: catatan || kategori,
+      goal_id: goalId,
       isSynced: false
     });
-    showToast(`${jenis} ${formatRupiah(nominal)} dicatat!`);
   }
 
+  saveLocal();
+  renderAll();
   closeModal('modal-transaksi');
-  saveLocal();
-}
-
-function editTransaksi(id) {
-  const tx = dataKeuangan.find(k => k.id === id);
-  if (!tx) return;
-  document.getElementById('txEditId').value = tx.id;
-  setJenisTransaksi(tx.jenis);
-  document.getElementById('txNominal').value = tx.nominal;
-  document.getElementById('txTanggal').value = normalizeDateStr(tx.tanggal);
-  document.getElementById('txAkun').value = tx.akun;
-  document.getElementById('txKategori').value = tx.kategori;
-  document.getElementById('txCatatan').value = tx.catatan || '';
-  document.getElementById('modal-transaksi').classList.remove('hidden');
-}
-
-function hapusTransaksi(id) {
-  if (!confirm('Hapus transaksi ini?')) return;
-  dataKeuangan = dataKeuangan.filter(k => k.id !== id);
-  deletedKeuangan.push(id);
-  saveLocal();
-  showToast('Transaksi dihapus.');
+  showToast('Transaksi berhasil disimpan!');
 }
 
 function jalankanQuickCommand(e) {
   e.preventDefault();
   const input = document.getElementById('quickCmdInput');
-  const raw = input.value.trim();
+  const raw = (input.value || '').trim();
   if (!raw) return;
 
   const lower = raw.toLowerCase();
-  const numMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?/);
-  if (!numMatch) {
-    showToast('Format: "makan 15rb tunai" atau "uang saku 100rb bank"');
+  let nominal = 0;
+  const rbMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(rb|ribu|k)\b/);
+  const jtMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(jt|juta|m)\b/);
+  const numMatch = lower.replace(/\./g, '').match(/\b(\d{3,})\b/);
+
+  if (jtMatch) {
+    nominal = Math.round(parseFloat(jtMatch[1].replace(',', '.')) * 1000000);
+  } else if (rbMatch) {
+    nominal = Math.round(parseFloat(rbMatch[1].replace(',', '.')) * 1000);
+  } else if (numMatch) {
+    nominal = parseInt(numMatch[1], 10);
+  }
+
+  if (nominal <= 0) {
+    showToast('Format nominal tidak terbaca. Contoh: makan 15rb tunai');
     return;
   }
 
-  let nominal = parseFloat(numMatch[1].replace(',', '.'));
-  const unit = numMatch[2] || '';
-  if (unit === 'rb' || unit === 'ribu' || unit === 'k') nominal *= 1000;
-  else if (unit === 'jt' || unit === 'juta') nominal *= 1000000;
-  nominal = Math.round(nominal);
-
-  const isIncome = /(masuk|gaji|saku|dapat|bonus|transfer masuk|fee)/.test(lower);
-  const jenis = isIncome ? 'Pemasukan' : 'Pengeluaran';
-
   let akun = 'Tunai';
-  if (/(bank|bca|bni|bri|mandiri|qris|tf|rekening)/.test(lower)) akun = 'Bank';
-  else if (/(ewallet|e-wallet|dana|ovo|gopay|shopeepay|spay)/.test(lower)) akun = 'E-Wallet';
+  if (lower.includes('bank') || lower.includes('bca') || lower.includes('bri') || lower.includes('mandiri') || lower.includes('bni') || lower.includes('seabank')) akun = 'Bank';
+  else if (lower.includes('dana') || lower.includes('ovo') || lower.includes('gopay') || lower.includes('shopeepay') || lower.includes('qris') || lower.includes('ewallet')) akun = 'E-Wallet';
 
-  let kategori = isIncome ? 'Uang Saku / Pemasukan' : 'Makan & Minum';
-  if (!isIncome) {
-    if (/(bensin|pertalite|pertamax|parkir|gojek|grab|ojek|kereta|bus|transport)/.test(lower)) kategori = 'Transport / Bensin';
-    else if (/(print|fotokopi|buku|kuliah|kuota|internet|pulsa)/.test(lower)) kategori = 'Kuliah & Akademik';
-    else if (/(kopi|jajan|batagor|rokok|nonton|game|hiburan)/.test(lower)) kategori = 'Jajan / Hiburan';
-    else if (/(nabung|tabungan)/.test(lower)) kategori = 'Tabungan';
+  const isMasuk = lower.includes('saku') || lower.includes('gaji') || lower.includes('masuk') || lower.includes('dapat') || lower.includes('bonus') || lower.includes('transfer masuk');
+  const jenis = isMasuk ? 'Pemasukan' : 'Pengeluaran';
+
+  let kategori = isMasuk ? 'Uang Saku / Pemasukan' : 'Lainnya';
+  if (!isMasuk) {
+    if (lower.includes('makan') || lower.includes('minum') || lower.includes('kopi') || lower.includes('geprek') || lower.includes('nasi') || lower.includes('sarapan')) kategori = 'Makan & Minum';
+    else if (lower.includes('bensin') || lower.includes('pertalite') || lower.includes('pertamax') || lower.includes('ojek') || lower.includes('grab') || lower.includes('gojek') || lower.includes('parkir')) kategori = 'Transport / Bensin';
+    else if (lower.includes('print') || lower.includes('buku') || lower.includes('kuliah') || lower.includes('kampus') || lower.includes('praktikum')) kategori = 'Kuliah & Akademik';
+    else if (lower.includes('jajan') || lower.includes('nonton') || lower.includes('game') || lower.includes('topup')) kategori = 'Jajan / Hiburan';
+    else if (lower.includes('tabung') || lower.includes('brankas')) kategori = 'Tabungan';
   }
 
-  const cleanNote = raw.replace(numMatch[0], '').replace(/\b(tunai|cash|bank|ewallet|e-wallet|dana|ovo|gopay)\b/gi, '').trim() || raw;
-
   dataKeuangan.unshift({
-    id: 'tx-' + Date.now(),
+    id: 'tx_' + Date.now(),
     tanggal: getTodayDateStr(),
     jenis,
-    kategori,
     akun,
+    kategori,
     nominal,
-    catatan: cleanNote.charAt(0).toUpperCase() + cleanNote.slice(1),
-    updatedAt: new Date().toISOString(),
+    catatan: raw,
+    goal_id: kategori === 'Tabungan' ? (dataGoals[0]?.id || 'goal_1') : '',
     isSynced: false
   });
 
   input.value = '';
   saveLocal();
-  showToast(`⚡ ${jenis}: ${formatRupiah(nominal)} (${akun})`);
+  renderAll();
+  showToast(`Tercatat: ${jenis} ${formatRupiah(nominal)} (${akun})`);
+}
+
+function hapusTransaksi(id) {
+  if (!confirm('Hapus transaksi ini?')) return;
+  dataKeuangan = dataKeuangan.filter(tx => tx.id !== id);
+  saveLocal();
+  renderAll();
+  showToast('Transaksi dihapus.');
 }
 
 // ==========================================
-// TAGIHAN BERULANG (RECURRING BILLS)
+// MULTI-TARGET BRANKAS TABUNGAN (GOALS)
+// ==========================================
+function openGoalModal() {
+  document.getElementById('goalNamaInput').value = '';
+  document.getElementById('goalTargetInput').value = '';
+  document.getElementById('modal-goal').classList.remove('hidden');
+  refreshIconsSafe();
+}
+
+function simpanGoal(e) {
+  e.preventDefault();
+  const nama = document.getElementById('goalNamaInput').value.trim();
+  const target = parseRibuan(document.getElementById('goalTargetInput').value);
+  if (!nama || target <= 0) {
+    showToast('Nama dan nominal target wajib diisi.');
+    return;
+  }
+  dataGoals.push({
+    id: 'goal_' + Date.now(),
+    nama,
+    target,
+    terkumpul: 0,
+    isSynced: false
+  });
+  saveLocal();
+  renderKeuangan();
+  closeModal('modal-goal');
+  showToast(`Target tabungan "${nama}" ditambahkan!`);
+}
+
+function hapusGoal(id) {
+  if (dataGoals.length <= 1) {
+    showToast('Minimal harus ada 1 target tabungan.');
+    return;
+  }
+  if (!confirm('Hapus target tabungan ini?')) return;
+  dataGoals = dataGoals.filter(g => g.id !== id);
+  saveLocal();
+  renderKeuangan();
+  showToast('Target tabungan dihapus.');
+}
+
+function simpanBudgetBulanan(e) {
+  e.preventDefault();
+  const val = parseRibuan(document.getElementById('inputBudgetBulanan').value);
+  if (val > 0) {
+    budgetBulanan = val;
+    localStorage.setItem('ezar_budget_bulanan', budgetBulanan);
+    renderKeuangan();
+    showToast('Target budget bulanan diperbarui!');
+  }
+}
+
+// ==========================================
+// TAGIHAN RUTIN (RECURRING BILLS) & BANNER H-3
 // ==========================================
 function openTagihanModal() {
-  const inputDate = document.getElementById('tghTempo');
-  if (inputDate) inputDate.value = getTodayDateStr();
+  document.getElementById('tghNama').value = '';
+  document.getElementById('tghNominal').value = '';
+  document.getElementById('tghTempo').value = getTodayDateStr();
   document.getElementById('modal-tagihan').classList.remove('hidden');
+  refreshIconsSafe();
 }
 
 function simpanTagihan(e) {
   e.preventDefault();
-  dataTagihan.unshift({
-    id: 'tgh-' + Date.now(),
+  const nom = parseRibuan(document.getElementById('tghNominal').value);
+  if (nom <= 0) {
+    showToast('Nominal tagihan harus lebih dari 0.');
+    return;
+  }
+  dataTagihan.push({
+    id: 'tgh_' + Date.now(),
     nama: document.getElementById('tghNama').value.trim(),
-    nominal: Number(document.getElementById('tghNominal').value) || 0,
+    nominal: nom,
+    siklus: Number(document.getElementById('tghSiklus').value) || 30,
     akun: document.getElementById('tghAkun').value,
     kategori: document.getElementById('tghKategori').value,
-    siklus_hari: Number(document.getElementById('tghSiklus').value) || 30,
-    jatuh_tempo: normalizeDateStr(document.getElementById('tghTempo').value || getTodayDateStr()),
+    jatuh_tempo: normalizeDateStr(document.getElementById('tghTempo').value),
     isSynced: false
   });
-  e.target.reset();
-  closeModal('modal-tagihan');
   saveLocal();
-  showToast('Tagihan rutin berhasil ditambahkan!');
+  renderKeuangan();
+  closeModal('modal-tagihan');
+  showToast('Tagihan rutin ditambahkan!');
 }
 
 function bayarTagihan(id) {
-  const item = dataTagihan.find(t => t.id === id);
-  if (!item) return;
+  const tgh = dataTagihan.find(t => t.id === id);
+  if (!tgh) return;
 
-  const today = getTodayDateStr();
-  const nom = Number(item.nominal) || 0;
-
-  // 1. Catat otomatis ke pengeluaran keuangan
   dataKeuangan.unshift({
-    id: 'tx-' + Date.now(),
-    tanggal: today,
+    id: 'tx_' + Date.now(),
+    tanggal: getTodayDateStr(),
     jenis: 'Pengeluaran',
-    kategori: item.kategori || 'Kuliah & Akademik',
-    akun: item.akun || 'E-Wallet',
-    nominal: nom,
-    catatan: `Tagihan Rutin: ${item.nama}`,
-    updatedAt: new Date().toISOString(),
+    akun: tgh.akun,
+    kategori: tgh.kategori || 'Lainnya',
+    nominal: Number(tgh.nominal) || 0,
+    catatan: `Bayar Tagihan: ${tgh.nama}`,
+    goal_id: '',
     isSynced: false
   });
 
-  // 2. Majukan jatuh tempo berikutnya
-  const baseDate = new Date(item.jatuh_tempo + 'T00:00:00');
-  const nowDate = new Date(today + 'T00:00:00');
-  const startCalc = baseDate > nowDate ? baseDate : nowDate;
-  startCalc.setDate(startCalc.getDate() + (Number(item.siklus_hari) || 30));
-  const y = startCalc.getFullYear();
-  const m = String(startCalc.getMonth() + 1).padStart(2, '0');
-  const d = String(startCalc.getDate()).padStart(2, '0');
-
-  item.jatuh_tempo = `${y}-${m}-${d}`;
-  item.isSynced = false;
+  const nextDate = new Date(normalizeDateStr(tgh.jatuh_tempo) + 'T00:00:00');
+  nextDate.setDate(nextDate.getDate() + (Number(tgh.siklus) || 30));
+  tgh.jatuh_tempo = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(nextDate.getDate()).padStart(2, '0')}`;
+  tgh.isSynced = false;
 
   saveLocal();
-  showToast(`✅ ${item.nama} (${formatRupiah(nom)}) dibayar & jadwal dimajukan!`);
+  renderAll();
+  showToast(`Tagihan "${tgh.nama}" dibayar & jadwal dimajukan!`);
 }
 
 function hapusTagihan(id) {
   if (!confirm('Hapus tagihan rutin ini?')) return;
   dataTagihan = dataTagihan.filter(t => t.id !== id);
-  deletedTagihan.push(id);
   saveLocal();
+  renderKeuangan();
+}
+
+function renderBannerTagihanHome() {
+  const box = document.getElementById('homeBillAlertBox');
+  if (!box) return;
+  const today = new Date(getTodayDateStr() + 'T00:00:00');
+
+  const urgent = dataTagihan.filter(t => {
+    const tempo = new Date(normalizeDateStr(t.jatuh_tempo) + 'T00:00:00');
+    const diff = Math.ceil((tempo - today) / (1000 * 60 * 60 * 24));
+    return diff <= 3;
+  });
+
+  if (urgent.length === 0) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+
+  box.classList.remove('hidden');
+  box.innerHTML = urgent.map(t => {
+    const tempo = new Date(normalizeDateStr(t.jatuh_tempo) + 'T00:00:00');
+    const diff = Math.ceil((tempo - today) / (1000 * 60 * 60 * 24));
+    const statusText = diff < 0 ? `Terlambat ${Math.abs(diff)} hari` : diff === 0 ? 'Jatuh tempo HARI INI' : `Jatuh tempo ${diff} hari lagi`;
+    return `
+      <div class="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400">Pengingat Tagihan • ${statusText}</p>
+          <p class="text-xs font-extrabold truncate">${t.nama} (${formatRupiah(t.nominal)})</p>
+        </div>
+        <button onclick="bayarTagihan('${t.id}')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-[11px] font-extrabold shrink-0">Bayar</button>
+      </div>
+    `;
+  }).join('');
 }
 
 // ==========================================
-// GOAL TABUNGAN & PIUTANG / SPLIT BILL
+// SPLIT BILL & PIUTANG
 // ==========================================
-function openGoalModal() {
-  document.getElementById('goalNamaInput').value = namaTabungan;
-  document.getElementById('goalTargetInput').value = targetTabungan;
-  document.getElementById('modal-goal').classList.remove('hidden');
-}
-
-function simpanGoal(e) {
-  e.preventDefault();
-  namaTabungan = document.getElementById('goalNamaInput').value.trim() || 'Tabungan Utama';
-  targetTabungan = Number(document.getElementById('goalTargetInput').value) || 1000000;
-  localStorage.setItem('ezar_goal_nama', namaTabungan);
-  localStorage.setItem('ezar_goal_target', targetTabungan);
-  closeModal('modal-goal');
-  renderKeuangan();
-  showToast('Target tabungan diperbarui!');
-}
-
-function simpanBudgetBulanan(e) {
-  e.preventDefault();
-  budgetBulanan = Number(document.getElementById('inputBudgetBulanan').value) || 1000000;
-  localStorage.setItem('ezar_budget_bulanan', budgetBulanan);
-  renderKeuangan();
-  showToast('Target budget bulanan disimpan!');
-}
-
 function openPiutangModal() {
+  document.getElementById('ptgNama').value = '';
+  document.getElementById('ptgNominal').value = '';
+  document.getElementById('ptgKet').value = '';
   document.getElementById('modal-piutang').classList.remove('hidden');
+  refreshIconsSafe();
 }
 
 function simpanPiutang(e) {
   e.preventDefault();
+  const nom = parseRibuan(document.getElementById('ptgNominal').value);
+  if (nom <= 0) {
+    showToast('Nominal harus lebih dari 0.');
+    return;
+  }
   dataPiutang.unshift({
-    id: 'ptg-' + Date.now(),
-    nama: document.getElementById('ptgNama').value.trim(),
-    keterangan: document.getElementById('ptgKet').value.trim() || 'Patungan / Talangan',
-    nominal: Number(document.getElementById('ptgNominal').value) || 0,
+    id: 'ptg_' + Date.now(),
     tipe: document.getElementById('ptgTipe').value,
-    status: 'Belum Lunas',
-    tanggal: getTodayDateStr(),
-    isSynced: false
+    nama: document.getElementById('ptgNama').value.trim(),
+    nominal: nom,
+    keterangan: document.getElementById('ptgKet').value.trim(),
+    lunas: false
   });
-  e.target.reset();
-  closeModal('modal-piutang');
   saveLocal();
-  showToast('Catatan Split Bill / Piutang disimpan!');
+  renderKeuangan();
+  closeModal('modal-piutang');
+  showToast('Catatan piutang/hutang disimpan!');
 }
 
-function lunasiPiutang(id) {
+function toggleLunasPiutang(id) {
   const item = dataPiutang.find(p => p.id === id);
   if (!item) return;
-  item.status = 'Lunas';
-  item.isSynced = false;
+  item.lunas = !item.lunas;
   saveLocal();
-  showToast(`Catatan dengan ${item.nama} ditandai Lunas!`);
+  renderKeuangan();
 }
 
 function hapusPiutang(id) {
-  if (!confirm('Hapus catatan piutang/hutang ini?')) return;
   dataPiutang = dataPiutang.filter(p => p.id !== id);
-  deletedPiutang.push(id);
   saveLocal();
+  renderKeuangan();
 }
 
 // ==========================================
-// GRAFIK ANALITIK KEUANGAN (CHART.JS)
+// EKSPOR CSV / EXCEL KEUANGAN
 // ==========================================
+function exportKeuanganCSV() {
+  if (dataKeuangan.length === 0) {
+    showToast('Belum ada data transaksi untuk diekspor.');
+    return;
+  }
+  const headers = ['Tanggal', 'Jenis', 'Akun', 'Kategori', 'Nominal', 'Catatan'];
+  const rows = dataKeuangan.map(tx => [
+    normalizeDateStr(tx.tanggal),
+    tx.jenis,
+    tx.akun,
+    `"${String(tx.kategori || '').replace(/"/g, '""')}"`,
+    Number(tx.nominal) || 0,
+    `"${String(tx.catatan || '').replace(/"/g, '""')}"`
+  ].join(','));
+
+  const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Laporan_Keuangan_Ezar_${getTodayDateStr()}.csv`;
+  a.click();
+  showToast('Laporan CSV / Excel berhasil diunduh!');
+}
+
+// ==========================================
+// RENDER UTAMA KEUANGAN & CHARTS
+// ==========================================
+function renderKeuangan() {
+  const s = hitungRingkasanSaldo();
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
+  setTxt('totalSaldoAktif', formatRupiah(s.total));
+  setTxt('saldoBrankas', formatRupiah(s.brankas));
+  setTxt('saldoTunai', formatRupiah(s.tunai));
+  setTxt('saldoBank', formatRupiah(s.bank));
+  setTxt('saldoEwallet', formatRupiah(s.ewallet));
+
+  // Multi-Target Brankas List
+  const goalsContainer = document.getElementById('goalsListContainer');
+  if (goalsContainer) {
+    goalsContainer.innerHTML = dataGoals.map(g => {
+      const pct = g.target > 0 ? Math.min(100, Math.round((g.terkumpul / g.target) * 100)) : 0;
+      return `
+        <div class="p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/70 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-extrabold text-xs truncate">${g.nama}</h4>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[10px] font-black text-amber-500">${pct}%</span>
+              ${dataGoals.length > 1 ? `<button onclick="hapusGoal('${g.id}')" class="text-[10px] font-bold text-rose-500">Hapus</button>` : ''}
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">${formatRupiah(g.terkumpul)} / ${formatRupiah(g.target)}</p>
+          <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+            <div class="bg-amber-500 h-2 rounded-full transition-all" style="width: ${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Budget Bulanan & Daily Safe Allowance
+  const todayStr = getTodayDateStr();
+  const currentMonth = todayStr.slice(0, 7);
+  let spentThisMonth = 0;
+  let spentToday = 0;
+
+  dataKeuangan.forEach(tx => {
+    if (tx.jenis !== 'Pengeluaran') return;
+    if (tx.kategori === 'Transfer Keluar' || tx.kategori === 'Tabungan') return;
+    const tgl = normalizeDateStr(tx.tanggal);
+    if (tgl.startsWith(currentMonth)) spentThisMonth += Number(tx.nominal) || 0;
+    if (tgl === todayStr) spentToday += Number(tx.nominal) || 0;
+  });
+
+  const budgetPct = budgetBulanan > 0 ? Math.min(100, Math.round((spentThisMonth / budgetBulanan) * 100)) : 0;
+  setTxt('budgetSummaryText', `${formatRupiah(spentThisMonth)} / ${formatRupiah(budgetBulanan)}`);
+  const bar = document.getElementById('budgetProgressBar');
+  if (bar) {
+    bar.style.width = `${budgetPct}%`;
+    bar.className = `h-2.5 rounded-full transition-all ${budgetPct >= 90 ? 'bg-rose-500' : budgetPct >= 70 ? 'bg-amber-500' : 'bg-indigo-600'}`;
+  }
+
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const remainingDays = Math.max(1, daysInMonth - d + 1);
+  const remainingBudget = Math.max(0, budgetBulanan - spentThisMonth);
+  const safeDaily = Math.floor(remainingBudget / remainingDays);
+
+  setTxt('dailySpentInfoText', `Terpakai hari ini: ${formatRupiah(spentToday)}`);
+  setTxt('dailySafeAllowanceText', `${formatRupiah(safeDaily)} / hari`);
+
+  renderBannerTagihanHome();
+
+  // Render Tagihan Rutin
+  const tghList = document.getElementById('tagihanList');
+  if (tghList) {
+    tghList.innerHTML = dataTagihan.length === 0
+      ? '<p class="text-xs text-slate-400 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800">Belum ada tagihan rutin tercatat.</p>'
+      : dataTagihan.map(t => `
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h4 class="font-extrabold text-xs truncate">${t.nama}</h4>
+            <p class="text-[11px] text-slate-400 mt-0.5">${formatRupiah(t.nominal)} • ${t.akun} • Tempo: ${formatDisplayDate(t.jatuh_tempo)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="bayarTagihan('${t.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-extrabold">Bayar</button>
+            <button onclick="hapusTagihan('${t.id}')" class="p-1.5 rounded-xl bg-rose-500/10 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>
+      `).join('');
+  }
+
+  // Render Piutang
+  const ptgList = document.getElementById('piutangList');
+  if (ptgList) {
+    ptgList.innerHTML = dataPiutang.length === 0
+      ? '<p class="text-xs text-slate-400 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800">Tidak ada catatan split bill / piutang.</p>'
+      : dataPiutang.map(p => `
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 ${p.lunas ? 'opacity-60' : ''}">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-md ${p.tipe === 'Piutang' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-500'}">${p.tipe}</span>
+              <h4 class="font-extrabold text-xs truncate ${p.lunas ? 'line-through' : ''}">${p.nama}</h4>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">${formatRupiah(p.nominal)} ${p.keterangan ? '• ' + p.keterangan : ''}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="toggleLunasPiutang('${p.id}')" class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold ${p.lunas ? 'bg-slate-200 dark:bg-slate-800 text-slate-500' : 'bg-indigo-500/10 text-indigo-600'}">${p.lunas ? 'Lunas' : 'Tandai Lunas'}</button>
+            <button onclick="hapusPiutang('${p.id}')" class="p-1.5 rounded-xl bg-rose-500/10 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>
+      `).join('');
+  }
+
+  // Filter & Search Riwayat Transaksi
+  const prevMonthDate = new Date(y, m - 2, 1);
+  const prevMonthStr = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
+
+  const filtered = dataKeuangan.filter(tx => {
+    if (filterJenisKeu !== 'ALL' && tx.jenis !== filterJenisKeu) return false;
+    if (filterAkunKeu !== 'ALL' && tx.akun !== filterAkunKeu) return false;
+    const tgl = normalizeDateStr(tx.tanggal);
+    if (filterPeriodeKeu === 'THIS_MONTH' && !tgl.startsWith(currentMonth)) return false;
+    if (filterPeriodeKeu === 'LAST_MONTH' && !tgl.startsWith(prevMonthStr)) return false;
+    if (searchKeywordKeu) {
+      const hay = `${tx.catatan || ''} ${tx.kategori || ''} ${tx.akun || ''}`.toLowerCase();
+      if (!hay.includes(searchKeywordKeu)) return false;
+    }
+    return true;
+  });
+
+  const txList = document.getElementById('transaksiList');
+  if (txList) {
+    txList.innerHTML = filtered.length === 0
+      ? '<p class="text-xs text-slate-400 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-center">Belum ada transaksi yang sesuai filter.</p>'
+      : filtered.map(tx => {
+        const isMasuk = tx.jenis === 'Pemasukan';
+        return `
+          <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500">${tx.akun}</span>
+                <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 truncate">${tx.kategori}</span>
+              </div>
+              <h4 class="font-extrabold text-xs truncate mt-1">${tx.catatan || tx.kategori}</h4>
+              <p class="text-[10px] text-slate-400 mt-0.5">${formatDisplayDate(tx.tanggal)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-xs font-black ${isMasuk ? 'text-emerald-500' : 'text-rose-500'}">${isMasuk ? '+' : '-'}${formatRupiah(tx.nominal)}</span>
+              <button onclick="hapusTransaksi('${tx.id}')" class="p-1.5 rounded-xl bg-rose-500/10 text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+  }
+
+  refreshIconsSafe();
+}
+
 function renderChartsKeuangan() {
-  if (typeof Chart === 'undefined') return;
+  const ctxBulan = document.getElementById('chartBulanan');
+  const ctxKat = document.getElementById('chartKategori');
+  if (!ctxBulan || !ctxKat || typeof Chart === 'undefined') return;
+
   const isDark = document.documentElement.classList.contains('dark');
   const textColor = isDark ? '#94a3b8' : '#64748b';
 
   const monthlyMap = {};
+  const katMap = {};
+
   dataKeuangan.forEach(tx => {
     if (tx.kategori === 'Transfer Keluar' || tx.kategori === 'Transfer Masuk') return;
-    const ym = normalizeDateStr(tx.tanggal).slice(0, 7);
-    if (!monthlyMap[ym]) monthlyMap[ym] = { in: 0, out: 0 };
-    if (tx.jenis === 'Pemasukan') monthlyMap[ym].in += Number(tx.nominal) || 0;
-    else monthlyMap[ym].out += Number(tx.nominal) || 0;
+    const bln = normalizeDateStr(tx.tanggal).slice(0, 7);
+    if (!monthlyMap[bln]) monthlyMap[bln] = { in: 0, out: 0 };
+    const nom = Number(tx.nominal) || 0;
+    if (tx.jenis === 'Pemasukan') monthlyMap[bln].in += nom;
+    else {
+      monthlyMap[bln].out += nom;
+      katMap[tx.kategori] = (katMap[tx.kategori] || 0) + nom;
+    }
   });
 
   const sortedMonths = Object.keys(monthlyMap).sort().slice(-6);
-  const ctxBulanan = document.getElementById('chartBulanan');
-  if (ctxBulanan) {
-    if (chartBulananInstance) chartBulananInstance.destroy();
-    chartBulananInstance = new Chart(ctxBulanan, {
-      type: 'bar',
-      data: {
-        labels: sortedMonths.length ? sortedMonths : [getTodayDateStr().slice(0, 7)],
-        datasets: [
-          { label: 'Pemasukan', data: sortedMonths.map(m => monthlyMap[m].in), backgroundColor: '#10b981', borderRadius: 6 },
-          { label: 'Pengeluaran', data: sortedMonths.map(m => monthlyMap[m].out), backgroundColor: '#f43f5e', borderRadius: 6 }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: textColor, font: { size: 10, weight: 'bold' } } } },
-        scales: {
-          x: { ticks: { color: textColor, font: { size: 10 } }, grid: { display: false } },
-          y: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: isDark ? '#1e293b' : '#f1f5f9' } }
-        }
+  if (chartBulananInstance) chartBulananInstance.destroy();
+  chartBulananInstance = new Chart(ctxBulan, {
+    type: 'bar',
+    data: {
+      labels: sortedMonths.length ? sortedMonths : ['Belum ada data'],
+      datasets: [
+        { label: 'Pemasukan', data: sortedMonths.map(m => monthlyMap[m].in), backgroundColor: '#10b981', borderRadius: 6 },
+        { label: 'Pengeluaran', data: sortedMonths.map(m => monthlyMap[m].out), backgroundColor: '#f43f5e', borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: textColor, font: { size: 10, weight: 'bold' } } } },
+      scales: {
+        x: { ticks: { color: textColor, font: { size: 10 } }, grid: { display: false } },
+        y: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: isDark ? '#1e293b' : '#f1f5f9' } }
       }
-    });
-  }
-
-  const katMap = {};
-  dataKeuangan.forEach(tx => {
-    if (tx.jenis === 'Pengeluaran' && tx.kategori !== 'Transfer Keluar') {
-      katMap[tx.kategori] = (katMap[tx.kategori] || 0) + (Number(tx.nominal) || 0);
     }
   });
 
   const katLabels = Object.keys(katMap);
-  const ctxKategori = document.getElementById('chartKategori');
-  if (ctxKategori) {
-    if (chartKategoriInstance) chartKategoriInstance.destroy();
-    chartKategoriInstance = new Chart(ctxKategori, {
-      type: 'doughnut',
-      data: {
-        labels: katLabels.length ? katLabels : ['Belum ada pengeluaran'],
-        datasets: [{
-          data: katLabels.length ? katLabels.map(k => katMap[k]) : [1],
-          backgroundColor: ['#4f46e5', '#f43f5e', '#f59e0b', '#10b981', '#8b5cf6', '#06b6d4'],
-          borderWidth: 0
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '65%',
-        plugins: { legend: { position: 'right', labels: { color: textColor, font: { size: 10, weight: 'bold' }, boxWidth: 10 } } }
-      }
-    });
-  }
-}
-
-// ==========================================
-// MASTER RENDER KEUANGAN & DAILY ALLOWANCE
-// ==========================================
-function renderKeuangan() {
-  let saldoTunai = 0, saldoBank = 0, saldoEwallet = 0, brankas = 0;
-  const todayStr = getTodayDateStr();
-  const bulanIni = todayStr.slice(0, 7);
-  let keluarBulanIni = 0;
-  let keluarHariIni = 0;
-
-  dataKeuangan.forEach(tx => {
-    const nom = Number(tx.nominal) || 0;
-    const isTabungan = tx.kategori === 'Tabungan';
-    const txDate = normalizeDateStr(tx.tanggal);
-    if (isTabungan) {
-      brankas += tx.jenis === 'Pemasukan' ? nom : -nom;
-    } else if (tx.jenis === 'Pemasukan') {
-      if (tx.akun === 'Tunai') saldoTunai += nom;
-      else if (tx.akun === 'Bank') saldoBank += nom;
-      else saldoEwallet += nom;
-    } else {
-      if (tx.akun === 'Tunai') saldoTunai -= nom;
-      else if (tx.akun === 'Bank') saldoBank -= nom;
-      else saldoEwallet -= nom;
-
-      if (txDate.startsWith(bulanIni) && tx.kategori !== 'Transfer Keluar') {
-        keluarBulanIni += nom;
-      }
-      if (txDate === todayStr && tx.kategori !== 'Transfer Keluar') {
-        keluarHariIni += nom;
-      }
+  if (chartKategoriInstance) chartKategoriInstance.destroy();
+  chartKategoriInstance = new Chart(ctxKat, {
+    type: 'doughnut',
+    data: {
+      labels: katLabels.length ? katLabels : ['Kosong'],
+      datasets: [{
+        data: katLabels.length ? katLabels.map(k => katMap[k]) : [1],
+        backgroundColor: ['#4f46e5', '#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#64748b'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { color: textColor, font: { size: 10, weight: 'bold' } } } }
     }
   });
-
-  const totalAktif = saldoTunai + saldoBank + saldoEwallet;
-  const mask = (val) => hideSaldo ? 'Rp ••••••' : formatRupiah(val);
-
-  document.getElementById('totalSaldoAktif').textContent = mask(totalAktif);
-  document.getElementById('saldoBrankas').textContent = mask(brankas);
-  document.getElementById('saldoTunai').textContent = mask(saldoTunai);
-  document.getElementById('saldoBank').textContent = mask(saldoBank);
-  document.getElementById('saldoEwallet').textContent = mask(saldoEwallet);
-
-  // Budget Progress & Daily Safe Allowance
-  const pctBudget = Math.min(100, Math.round((keluarBulanIni / (budgetBulanan || 1)) * 100));
-  document.getElementById('budgetSummaryText').textContent = `${formatRupiah(keluarBulanIni)} / ${formatRupiah(budgetBulanan)}`;
-  const barBudget = document.getElementById('budgetProgressBar');
-  if (barBudget) {
-    barBudget.style.width = pctBudget + '%';
-    barBudget.className = `h-2.5 rounded-full transition-all duration-500 ${pctBudget >= 85 ? 'bg-rose-500' : pctBudget >= 60 ? 'bg-amber-500' : 'bg-indigo-600'}`;
-  }
-
-  const [yr, mo, dy] = todayStr.split('-').map(Number);
-  const daysInMonth = new Date(yr, mo, 0).getDate();
-  const remainingDays = Math.max(1, daysInMonth - dy + 1);
-  const remainingBudget = Math.max(0, budgetBulanan - keluarBulanIni);
-  const dailySafe = Math.floor(remainingBudget / remainingDays);
-
-  const dailySafeEl = document.getElementById('dailySafeAllowanceText');
-  if (dailySafeEl) {
-    dailySafeEl.textContent = `${formatRupiah(dailySafe)} / hari`;
-  }
-  const dailySpentEl = document.getElementById('dailySpentInfoText');
-  if (dailySpentEl) {
-    dailySpentEl.textContent = `Terpakai hari ini: ${formatRupiah(keluarHariIni)} • Sisa ${remainingDays} hari`;
-  }
-
-  // Goal Progress
-  const goalPct = Math.min(100, Math.round((brankas / (targetTabungan || 1)) * 100));
-  const goalTitle = document.getElementById('goalTitleDisplay');
-  if (goalTitle) {
-    goalTitle.textContent = namaTabungan;
-    document.getElementById('goalNominalDisplay').textContent = `${formatRupiah(brankas)} / ${formatRupiah(targetTabungan)} (${goalPct}%)`;
-    document.getElementById('goalProgressBar').style.width = goalPct + '%';
-  }
-
-  // Recurring Bills / Tagihan List
-  const tghContainer = document.getElementById('tagihanList');
-  if (tghContainer) {
-    const todayObj = new Date(todayStr + 'T00:00:00');
-    tghContainer.innerHTML = dataTagihan.length
-      ? dataTagihan.map(t => {
-        const dueObj = new Date(normalizeDateStr(t.jatuh_tempo) + 'T00:00:00');
-        const diffDays = Math.round((dueObj - todayObj) / 86400000);
-        const statusBadge = diffDays < 0
-          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500">Telat ${Math.abs(diffDays)} hari</span>`
-          : diffDays === 0
-            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600">Jatuh Tempo Hari Ini</span>`
-            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600">H-${diffDays}</span>`;
-
-        return `
-          <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                ${statusBadge}
-                <span class="text-[10px] text-slate-400">Tiap ${t.siklus_hari} hari • ${t.akun}</span>
-              </div>
-              <p class="font-extrabold text-xs mt-1 truncate">${t.nama} • ${formatRupiah(t.nominal)}</p>
-              <p class="text-[10px] text-slate-400">Tempo: ${formatDisplayDate(t.jatuh_tempo)}</p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button onclick="bayarTagihan('${t.id}')" class="px-2.5 py-1.5 bg-emerald-600 text-white text-[10px] font-extrabold rounded-xl shadow-sm active:scale-95 transition">Bayar</button>
-              <button onclick="hapusTagihan('${t.id}')" class="text-slate-400 hover:text-rose-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-          </div>`;
-      }).join('')
-      : `<div class="text-center py-3 text-xs text-slate-400">Belum ada tagihan rutin (kuota, kas, langganan).</div>`;
-  }
-
-  // Split Bill / Piutang List
-  const ptgContainer = document.getElementById('piutangList');
-  if (ptgContainer) {
-    ptgContainer.innerHTML = dataPiutang.length
-      ? dataPiutang.map(p => {
-        const isPiutang = p.tipe === 'Piutang';
-        const lunas = p.status === 'Lunas';
-        return `
-          <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 ${lunas ? 'opacity-60' : ''}">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isPiutang ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-500'}">${isPiutang ? 'Piutang (Teman Hutang)' : 'Hutang Saya'}</span>
-                <span class="text-[10px] text-slate-400">${formatDisplayDate(p.tanggal)}</span>
-              </div>
-              <p class="font-extrabold text-xs mt-1 truncate">${p.nama} • ${formatRupiah(p.nominal)}</p>
-              <p class="text-[10px] text-slate-400 truncate">${p.keterangan}</p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              ${!lunas ? `<button onclick="lunasiPiutang('${p.id}')" class="px-2.5 py-1 bg-indigo-600 text-white text-[10px] font-bold rounded-xl">Lunasi</button>` : `<span class="text-[10px] font-bold text-emerald-500 px-2">✓ Lunas</span>`}
-              <button onclick="hapusPiutang('${p.id}')" class="text-slate-400 hover:text-rose-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-          </div>`;
-      }).join('')
-      : `<div class="text-center py-3 text-xs text-slate-400">Belum ada catatan patungan / hutang-piutang.</div>`;
-  }
-
-  // Transaction History List
-  const filtered = dataKeuangan.filter(tx => {
-    const matchTipe = filterTipeKeu === 'ALL' || tx.jenis === filterTipeKeu;
-    const matchAkun = filterAkunKeu === 'ALL' || tx.akun === filterAkunKeu;
-    return matchTipe && matchAkun;
-  });
-
-  const txContainer = document.getElementById('transaksiList');
-  if (txContainer) {
-    txContainer.innerHTML = filtered.length
-      ? filtered.map(tx => {
-        const isInc = tx.jenis === 'Pemasukan';
-        const isTab = tx.kategori === 'Tabungan';
-        const colorClass = isTab ? 'text-amber-500' : isInc ? 'text-emerald-500' : 'text-rose-500';
-        const sign = isInc ? '+' : '-';
-        const cleanDate = formatDisplayDate(tx.tanggal);
-        return `
-          <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <h4 class="font-extrabold text-xs truncate">${tx.kategori}</h4>
-                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500">${tx.akun}</span>
-                <i data-lucide="${tx.isSynced ? 'cloud-check' : 'cloud-off'}" class="w-3.5 h-3.5 ${tx.isSynced ? 'text-emerald-500' : 'text-amber-500'}"></i>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-0.5 truncate">${tx.catatan || '-'} • ${cleanDate}</p>
-            </div>
-            <div class="text-right shrink-0">
-              <p class="font-extrabold text-xs ${colorClass}">${sign}${formatRupiah(tx.nominal)}</p>
-              <div class="flex items-center justify-end gap-1.5 mt-1">
-                <button onclick="editTransaksi('${tx.id}')" class="text-slate-400 hover:text-indigo-500"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                <button onclick="hapusTransaksi('${tx.id}')" class="text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-              </div>
-            </div>
-          </div>`;
-      }).join('')
-      : `<div class="text-center py-6 text-xs text-slate-400">Belum ada riwayat transaksi pada filter ini.</div>`;
-  }
-
-  renderChartsKeuangan();
 }
